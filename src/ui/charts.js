@@ -43,7 +43,7 @@ export function exposureTimeline({ base, plan = null, known, windows = [], units
   for (const w of windows) {
     const segs = w.end_day >= w.start_day ? [[w.start_day, w.end_day + 1]] : [[w.start_day, 366], [0, w.end_day + 1]];
     for (const [a, b] of segs) {
-      el('rect', { x: x(a), y: m.t - 6, width: Math.max(1.5, x(b) - x(a)), height: ih + 6, fill: rgba(C.exposure, 0.16), 'data-tip': `<b>Critical window</b><br>${dayLabel(w.start_day)} – ${dayLabel(w.end_day)} (${w.n_days} days)<br><span class="t-sub">exposure above this receptor’s 90th percentile</span>` }, s);
+      el('rect', { x: x(a), y: m.t - 6, width: Math.max(1.5, x(b) - x(a)), height: ih + 6, fill: rgba(C.exposure, 0.16), 'data-tip': `<b>Critical window</b><br>${dayLabel(w.start_day)} – ${dayLabel(w.end_day)} (${w.n_days} days)<br><span class="t-sub">overlap in this habitat’s top tenth of days</span>` }, s);
       el('rect', { x: x(a), y: m.t - 6, width: Math.max(1.5, x(b) - x(a)), height: 2, fill: C.exposure }, s);
     }
   }

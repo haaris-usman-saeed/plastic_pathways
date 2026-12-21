@@ -392,6 +392,7 @@ export class EarthMap {
     let moved = 0, startDist = 0, startZ = 1, dragPane = null;
     el.addEventListener('pointerdown', (e) => {
       el.setPointerCapture(e.pointerId);
+      this.interrupt();
       const r = el.getBoundingClientRect();
       pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0;
       dragPane = this.paneAt(e.clientX - r.left, e.clientY - r.top);
@@ -426,14 +427,18 @@ export class EarthMap {
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     el.addEventListener('pointerleave', () => this.emit('hover', null));
     el.addEventListener('wheel', (e) => {
-      e.preventDefault(); this.stopSpin();
+      e.preventDefault(); this.stopSpin(); this.interrupt();
       const r = el.getBoundingClientRect();
       this.zoomAt(Math.exp(-e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top);
     }, { passive: false });
   }
 
+  /** Any direct input takes over from a flight in progress, from wherever the camera is now. */
+  interrupt() { this._fly = (this._fly || 0) + 1; this.stopSpin(); }
+
   handleKey(e) {
     const s = 50;
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '=', '-', '_'].includes(e.key)) this.interrupt();
     const m = { ArrowLeft: [s, 0], ArrowRight: [-s, 0], ArrowUp: [0, s], ArrowDown: [0, -s] };
     if (m[e.key]) { e.preventDefault(); this.stopSpin(); this.panBy(m[e.key][0], m[e.key][1]); return true; }
     if (e.key === '+' || e.key === '=') { this.stopSpin(); this.zoomAt(1.3); return true; }

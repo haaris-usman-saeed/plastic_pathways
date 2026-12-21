@@ -11,6 +11,8 @@ import { worldContextLayer } from './viz/world-context.js';
 import { C, onTheme } from './viz/palette.js';
 import { timeline } from './ui/timeline.js';
 import { h, bindTips, sig, num, MONTHS } from './ui/dom.js';
+import { createStory } from './ui/story.js';
+import { installSheet } from './ui/sheet.js';
 
 const $ = (s) => document.querySelector(s);
 const appEl = $('#app');
@@ -26,17 +28,31 @@ async function boot() {
     start(D);
   } catch (e) {
     console.error(e);
-    status.replaceChildren(h('div.msg', {}, 'The model bundle could not be loaded.'),
-      h('p.err', {}, `${e.message}. Build it with `, h('code', {}, 'scripts/build_model.sh'), ' and serve the project with ', h('code', {}, '.venv/bin/python serve.py'), '.'));
+    // Visitors see a plain message; the technical detail stays in the console.
+    status.replaceChildren(h('div.msg', {}, 'The model data could not be loaded.'),
+      h('p.err', {}, 'Reload the page to try again. If this keeps happening, the data files are missing from this copy of the site.'));
   }
+}
+
+const DEFAULT_LAYERS = { density: true, currents: true, tracks: true, sources: true, reefs: true, turtles: true, overlap: true, coverage: false, worldReefs: true, worldMigration: true, worldPlastic: true, worldCurrents: true };
+const TABS = ['pathways', 'exposure', 'sources', 'plan', 'evidence'];
+/** #story/3 or #explore/plan in the address; otherwise first-time visitors get the story. */
+function route() {
+  const m = location.hash.match(/^#(story|explore)(?:\/(\w+))?$/);
+  if (m?.[1] === 'story') return { ui: 'story', stage: Math.max(0, Math.min(5, (+m[2] || 1) - 1)) };
+  if (m?.[1] === 'explore') return { ui: 'explore', tab: TABS.includes(m[2]) ? m[2] : 'pathways' };
+  let seen = false; try { seen = localStorage.getItem('pp-visited') === '1'; } catch {}
+  return seen ? { ui: 'explore', tab: 'pathways' } : { ui: 'story', stage: 0 };
 }
 
 function start(D) {
   const o = D.model.optimization;
+  const r0 = route();
   const store = createStore({
+    ui: r0.ui,
     mode: 'pathways', month: 8, playing: false, playback: 1, comparison: 'swipe',
     opacity: Object.fromEntries(['density','currents','tracks','sources','reefs','turtles','overlap','coverage','worldReefs','worldMigration','worldPlastic','worldCurrents'].map(k => [k, 1])),
-    layers: { density: true, currents: true, tracks: true, sources: true, reefs: true, turtles: true, overlap: true, coverage: false, worldReefs: true, worldMigration: true, worldPlastic: true, worldCurrents: true },
+    layers: { ...DEFAULT_LAYERS },
     receptor: 'W_EREIMB_BON', pop: 'W_EREIMB_BON', source: -1,
     plan: { mode: 'balanced', budget: o.default_budget, lam: 0.5, annualCap: 0, monthlyCap: 0 },
     planRes: null, planBusy: false, planError: null, api: null, compareX: 0.62,
@@ -110,6 +126,8 @@ function start(D) {
         const frac = new Float64Array(D.S); const ann = new Float64Array(D.S);
         for (let q = 0; q < D.Q; q++) { frac[D.srcOf[q]] += s.planRes.y[q]; ann[D.srcOf[q]] += D.E[q]; }
         v.planFrac = Array.from(frac, (x, i) => (ann[i] > 0 ? x / ann[i] : 0));
+        v.planRank = new Array(D.S).fill(null);
+        [...frac.keys()].filter((i) => frac[i] > 0.5).sort((a, b) => frac[b] - frac[a]).forEach((i, k) => { v.planRank[i] = k; });
       } else v.density = app.baselineAnnual;
     } else {
       v.density = app.monthField(s.month, (s.mode === 'sources' || s.mode === 'pathways') ? s.source : -1);
@@ -119,6 +137,9 @@ function start(D) {
       if (s.mode === 'pathways') v.tracks = app.tracksFor(s.month, s.source);
       if (s.mode === 'sources') {
         v.sourceShare = attribution(D, D.recIndex[s.receptor]).share;
+        // rank numbers drawn beside the circles; the panels list rivers in the same order
+        v.shareRank = new Array(D.S).fill(null);
+        [...v.sourceShare.keys()].filter((i) => v.sourceShare[i] > 0).sort((a, b) => v.sourceShare[b] - v.sourceShare[a]).forEach((i, k) => { v.shareRank[i] = k; });
         if (s.source >= 0) v.tracks = app.tracksFor(-1, s.source, 200);
       }
     }
@@ -141,6 +162,7 @@ function start(D) {
           reaches.set(key, tracksReaching(D, cells));
         }
         const rank = [...v.sourceShare.keys()].sort((a,b)=>v.sourceShare[b]-v.sourceShare[a]).slice(0,6);
+        app.revealAt = reducedMotion ? 0 : performance.now();
         app.reveal = {t0:performance.now(), tracks:rank.flatMap((src,i)=>reaches.get(key).filter(t=>t.src===src).slice(0,6).map(t=>({...t,rank:i,share:v.sourceShare[src]})))};
       }
     }
@@ -262,7 +284,7 @@ function start(D) {
       const s = srcs[hit];
       rows.push(`<b>${srcLabel(s)}</b><br>${num(s.annual_t)} t a year (modelled estimate, Meijer 2021)`);
       if (s.snap_km > 1) rows.push(`<span class="t-sub">released ${sig(s.snap_km)} km offshore, at the nearest open-water cell</span>`);
-      if (vw.sourceShare) rows.push(`<span class="t-sub">${sig(vw.sourceShare[hit] * 100)}% of the selected receptor’s modelled exposure</span>`);
+      if (vw.sourceShare) rows.push(`<span class="t-sub">${sig(vw.sourceShare[hit] * 100)}% of the selected habitat’s modelled overlap</span>`);
       if (vw.planFrac) rows.push(`<span class="t-sub">plan prevents ${sig(vw.planFrac[hit] * 100)}% of its annual load</span>`);
       if (st.mode === 'pathways' || st.mode === 'sources') rows.push('<span class="t-sub">Click to follow this source</span>');
     } else {
@@ -286,7 +308,12 @@ function start(D) {
     if (map.proj !== 'region' && ll && D.cellOf(ll[0], ll[1]) >= 0) { app.enterRegion(); return; }
     const i = hitSource(x, y, pane);
     const mode = store.get().mode;
-    if (i >= 0 && (mode === 'pathways' || mode === 'sources')) app.selectSource(i);
+    if (i >= 0 && (mode === 'pathways' || mode === 'sources')) { app.selectSource(i); return; }
+    // Clicking a reef shows the rivers behind it (the explorer switches to "Find the source").
+    const c = ll ? D.cellOf(ll[0], ll[1]) : -1; const reef = c >= 0 && store.get().layers.reefs ? reefCell.get(c) : null;
+    if (!reef || mode === 'plan' || mode === 'evidence') return;
+    if (store.get().ui === 'explore' && mode !== 'sources' && mode !== 'exposure') app.setMode('sources');
+    app.selectReceptor(reef.id, true);
   });
 
   // swipe comparison divider
@@ -310,8 +337,25 @@ function start(D) {
   const tl = timeline(app);
   $('#timeline').append(tl.el);
 
-  const applyInset = () => { map.setInset({ left: isNarrow() || appEl.classList.contains('panel-closed') ? 0 : 384, bottom: isNarrow() ? 0 : 104 }); placeDivider(); };
+  // ------------------------------------------------------------ frame: margin column, timeline, mobile sheet
+  let sheetInfo = null;
+  const tlOn = () => !appEl.classList.contains('tl-off');
+  const applyInset = () => {
+    const narrow = isNarrow();
+    const tlH = tlOn() ? (narrow ? 86 : 104) : 0;
+    const sheetH = narrow && sheetInfo ? Math.min(sheetInfo.visible, sheetInfo.peek) : 0;
+    appEl.style.setProperty('--sheet-vis', `${narrow && sheetInfo ? sheetInfo.visible : 0}px`);
+    appEl.style.setProperty('--map-bottom', `${sheetH + tlH}px`);
+    map.setInset({ left: narrow || appEl.classList.contains('panel-closed') ? 0 : 384, bottom: sheetH + tlH });
+    placeDivider();
+  };
   app.applyInset = applyInset;
+  app.setTimelineVisible = (on) => { appEl.classList.toggle('tl-off', !on); $('#timeline').hidden = !on; applyInset(); };
+  const sheet = installSheet(app, $('#column'), (info) => {
+    const was = sheetInfo; sheetInfo = info;
+    if (!was || !info || was.state !== info.state) applyInset(); else appEl.style.setProperty('--sheet-vis', `${info.visible}px`);
+  });
+  app.sheet = sheet;
   applyInset(); window.addEventListener('resize', applyInset);
 
   // ------------------------------------------------------------ render on change
@@ -320,34 +364,83 @@ function start(D) {
   let panel = null;
   function legendFor(s) {
     const dom = s.mode === 'plan' ? app.annualDomain : app.monthDomain;
-    return [h('div.lg-title', {}, s.mode === 'plan' ? 'Plastic afloat, annual mean' : `Plastic afloat, ${MONTHS[s.month]} mean`),
-      h('div.lg-ramp', {}), h('div.lg-ax', {}, h('span', {}, sig(dom[0] * 10)), h('span', {}, `${sig(dom[1])} t per 1,000 km²`))];
+    const L = s.layers; const rows = [];
+    if (L.density) rows.push(h('div.lg-title', {}, s.mode === 'plan' ? 'Plastic afloat, annual mean' : `Plastic afloat, ${MONTHS[s.month]} mean`),
+      h('div.lg-ramp', {}), h('div.lg-ax', {}, h('span', {}, sig(dom[0] * 10)), h('span', {}, `${sig(dom[1])} t per 1,000 km²`)));
+    const key = (cls, text) => h('div.lg-key', {}, h(`i.lg-sw.${cls}`), text);
+    if (L.sources) rows.push(key('src', s.mode === 'sources' ? 'River outlet, sized by share; numbers rank them' : s.mode === 'plan' ? (app.view.planFrac ? 'River outlet; green wedge = share stopped, numbers rank by tonnes' : 'River outlet, sized by tonnes') : 'River outlet, sized by tonnes'));
+    if (L.tracks && s.mode !== 'plan') rows.push(key('trk', 'Simulated drift path'));
+    if (L.reefs && map.proj === 'region') rows.push(key('reef', 'Mapped coral reef'));
+    if (L.turtles && app.view.habitat && s.mode !== 'plan') rows.push(key('hab', 'Turtle habitat (tracked)'));
+    if (L.overlap && app.view.overlap) rows.push(key('ovl', 'Overlap with habitat (exposure proxy)'));
+    return rows;
   }
   store.subscribe((s, ch) => {
+    if (ch.has('ui')) {
+      appEl.classList.toggle('ui-story', s.ui === 'story'); appEl.classList.toggle('ui-explore', s.ui === 'explore');
+      uiBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ui === s.ui)));
+    }
     if (ch.has('mode')) {
       tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === s.mode)));
+      tabs.find((b) => b.dataset.mode === s.mode)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       for (const cls of [...appEl.classList]) if (cls.startsWith('mode-')) appEl.classList.remove(cls);
       appEl.classList.add(`mode-${s.mode}`);
     }
     if (['mode', 'month', 'source', 'receptor', 'planRes', 'pop', 'layers'].some((k) => ch.has(k))) computeView();
-    if (ch.has('mode') || ch.has('receptor') || ch.has('pop')) { panel = renderPanel(app); panelEl.replaceChildren(panel.el); } else panel.update?.(s, ch);
+    if (s.ui === 'explore') {
+      if (ch.has('ui') || ch.has('mode') || ch.has('receptor') || ch.has('pop')) { panel = renderPanel(app); panelEl.replaceChildren(panel.el); } else panel?.update?.(s, ch);
+    } else story.update(s, ch);
     if (['mode','planRes','compareX','comparison','overview'].some(k=>ch.has(k))) { tools.layout(s); placeDivider(); }
     if (ch.has('opacity')) map.invalidateAll();
     app.speed = s.playback;
     tools.update(s);
-    if (ch.has('mode') || ch.has('month')) legend.replaceChildren(...legendFor(s));
+    if (['mode', 'month', 'layers', 'receptor', 'planRes'].some((k) => ch.has(k))) legend.replaceChildren(...legendFor(s));
     tl.update(s, ch);
   });
 
-  apiAvailable().then((ok) => { store.set({ api: ok }); if (store.get().mode === 'plan') app.solvePlan(); });
-  appEl.classList.add('mode-pathways');
+  // ------------------------------------------------------------ two ways in: guided story and the full explorer
+  const story = createStory(app);
+  app.story = story;
+  const uiBtns = [...document.querySelectorAll('[data-ui]')];
+  app.enterExplore = (tab) => {
+    const s = store.get();
+    story.unmount();
+    try { localStorage.setItem('pp-visited', '1'); } catch {}
+    const mode = tab || (s.mode === 'plan' && s.planRes ? 'plan' : TABS.includes(s.mode) ? s.mode : 'pathways');
+    store.set({ ui: 'explore', layers: { ...DEFAULT_LAYERS }, opacity: Object.fromEntries(Object.keys(s.opacity).map((k) => [k, 1])), playing: false });
+    app.setTimelineVisible(true);
+    if (mode !== store.get().mode) app.setMode(mode);
+    else { panel = renderPanel(app); panelEl.replaceChildren(panel.el); if (mode === 'plan' && !store.get().planRes) app.solvePlan(); }
+    history.replaceState(null, '', `#explore/${store.get().mode}`);
+    $('#column').scrollTop = 0;
+  };
+  app.enterStory = (stage = 0) => {
+    store.set({ ui: 'story', playing: false });
+    story.mount(panelEl, $('#column'), stage);
+  };
+  uiBtns.forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.ui === store.get().ui) return;
+    if (b.dataset.ui === 'story') app.enterStory(0); else app.enterExplore();
+  }));
+  window.addEventListener('popstate', () => {
+    const r = route();
+    if (r.ui === 'story') app.enterStory(r.stage); else app.enterExplore(r.tab);
+  });
+  // keep the address in step with the explorer's tab so it can be shared
+  store.subscribe((s, ch) => { if (s.ui === 'explore' && ch.has('mode')) history.replaceState(null, '', `#explore/${s.mode}`); });
+
+  apiAvailable().then((ok) => { store.set({ api: ok }); if (store.get().mode === 'plan' && store.get().ui === 'explore') app.solvePlan(); });
+  appEl.classList.add('mode-pathways', `ui-${r0.ui}`);
+  uiBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ui === r0.ui)));
   computeView();
-  panel = renderPanel(app); panelEl.replaceChildren(panel.el);
-  tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === 'pathways')));
+  if (r0.ui === 'story') story.mount(panelEl, $('#column'), r0.stage);
+  else { panel = renderPanel(app); panelEl.replaceChildren(panel.el); if (r0.tab !== 'pathways') app.setMode(r0.tab); }
+  tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === store.get().mode)));
+  tabs.find((b) => b.dataset.mode === store.get().mode)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   legend.replaceChildren(...legendFor(store.get()));
   tools.layout(store.get()); tools.update(store.get());
   tl.update(store.get(), new Set(['month', 'mode', 'playing']));
-  onTheme(() => { panel = renderPanel(app); panelEl.replaceChildren(panel.el); legend.replaceChildren(...legendFor(store.get())); tl.update(store.get(), new Set(['playing'])); });
+  onTheme(() => { if (store.get().ui === 'explore') { panel = renderPanel(app); panelEl.replaceChildren(panel.el); } legend.replaceChildren(...legendFor(store.get())); tl.update(store.get(), new Set(['playing'])); });
   status.classList.add('is-done');
   setTimeout(() => { status.hidden = true; }, 800);
 }

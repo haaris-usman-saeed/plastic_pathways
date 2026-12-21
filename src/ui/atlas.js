@@ -3,6 +3,7 @@ import { applyTheme, THEMES, TYPE } from '../viz/palette.js';
 import { BASIN_SOURCES } from '../viz/basin-context.js';
 import { WORLD_REEFS, WORLD_MIGRATIONS } from '../viz/world-context.js';
 import { MONTH_START, encounterBreakdown } from '../model/plan.js';
+import { srcLabel } from './panels.js';
 
 export function activeWindows(rec, month) {
   const lo = MONTH_START[month], hi = (MONTH_START[month + 1] ?? 366) - 1;
@@ -37,10 +38,10 @@ export function updateMapFields(app) {
   }
 }
 
-const names = {density:'Plastic afloat',currents:'Current tracers',tracks:'Drift tracks',sources:'River outlets',reefs:'Reef footprints',turtles:'Turtle habitat',overlap:'Spatial co-occurrence',coverage:'Gap-filled currents',worldReefs:'Global coral sites',worldMigration:'Migration corridors',worldPlastic:'Plastic drift (illustrative)',worldCurrents:'Basin currents (schematic)'};
+const names = {density:'Plastic afloat',currents:'Current tracers',tracks:'Drift tracks',sources:'River outlets',reefs:'Reef footprints',turtles:'Turtle habitat',overlap:'Overlap with habitat',coverage:'Where currents were gap-filled',worldReefs:'Global coral sites',worldMigration:'Migration corridors',worldPlastic:'Plastic drift (illustrative)',worldCurrents:'Basin currents (schematic)'};
 const zones = {'Full model region':null, 'Gulf of Mexico':[-89,24,1.8], 'Caribbean Sea':[-74,17,1.8], 'Western Atlantic':[-65,30,1.7]};
 const single = {id:'main',sel:0};
-const baseline = {id:'a',sel:0,title:'No action'}, action={id:'b',sel:1,title:'With this plan'}, avoided={id:'b',sel:2,title:'Plastic prevented'};
+const baseline = {id:'a',sel:0,title:'Without intervention'}, action={id:'b',sel:1,title:'With this plan'}, avoided={id:'b',sel:2,title:'Plastic prevented'};
 const coords = ([lon,lat]) => `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S':'N'} · ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W':'E'}`;
 
 export function installAtlasTools(app) {
@@ -71,13 +72,14 @@ export function installAtlasTools(app) {
     const x=zones[v];if(!x)app.enterRegion(); else map.flyTo({proj:'region',lon:x[0],lat:x[1],z:x[2]});
     region.value='';
   });
-  const search=h('input',{type:'search',list:'atlas-places',placeholder:'River, receptor or region','aria-label':'Search atlas'});
+  const search=h('input',{type:'search',list:'atlas-places',placeholder:'River, habitat or region','aria-label':'Search the atlas'});
   const places=new Map(Object.entries(zones).map(([k,v])=>[k,()=>{if(v)map.flyTo({proj:'region',lon:v[0],lat:v[1],z:v[2]});else app.enterRegion();}]));
   D.model.sources.forEach((r,i)=>places.set(`${r.name || (r.country ? r.country + ' outlet' : 'River')} · ${r.source_id || i}`,()=>{
+    if(store.get().ui!=='explore')app.enterExplore('pathways');
     if(!['pathways','sources'].includes(store.get().mode))app.setMode('pathways');
     if(store.get().source!==i)app.selectSource(i);else map.flyTo({proj:'region',lon:r.release_lon,lat:r.release_lat,z:1.8});
   }));
-  D.model.receptors.forEach(r=>places.set(r.name || r.id,()=>{app.setMode('exposure');app.selectReceptor(r.id);}));
+  D.model.receptors.forEach(r=>places.set(r.name || r.id,()=>{if(store.get().ui!=='explore')app.enterExplore('exposure');else app.setMode('exposure');app.selectReceptor(r.id);}));
   const placesList=h('datalist#atlas-places',{},...[...places.keys()].map(value=>h('option',{value})));
   const searchStatus=h('small.at-searchstatus',{'aria-live':'polite'});
   const form=h('form.at-search',{onsubmit:e=>{
@@ -85,9 +87,9 @@ export function installAtlasTools(app) {
     const all=[...places.keys()];const exact=all.find(k=>k.toLowerCase()===query);const matches=all.filter(k=>k.toLowerCase().includes(query));
     const match=exact || (matches.length===1?matches[0]:null);
     if(match){places.get(match)();search.value=match;searchStatus.textContent='';}
-    else searchStatus.textContent=matches.length?'Choose a more specific match.':'No matching river, receptor or region.';
+    else searchStatus.textContent=matches.length?'Choose a more specific match.':'No matching river, habitat or region.';
   }},search,placesList,h('button.at-btn',{type:'submit'},'Go'),searchStatus);
-  const compare=pick('Compare maps',{swipe:'Swipe',split:'Linked maps',avoided:'Linked: prevented',single:'Plan only'},v=>store.set({comparison:v}));
+  const compare=pick('Compare maps',{swipe:'Swipe',split:'Side by side',avoided:'Side by side: plastic prevented',single:'Plan only'},v=>store.set({comparison:v}));
   const comparison=field('Plan comparison',compare);
   const mini=h('input',{type:'checkbox',onchange:e=>store.set({overview:e.target.checked})});
   let theme='atlas',type='atlas';
@@ -99,7 +101,7 @@ export function installAtlasTools(app) {
     const e=h('input',{type:'checkbox',onchange:ev=>map.setLook({[k]:ev.target.checked})});e.checked=map.look[k];e.disabled=!map.gl;
     return h('label.at-check',{},e,name);
   });
-  const appearance=h('details.at-menu',{},h('summary',{},'Map settings'),h('div.at-menu-body',{},
+  const appearance=h('details.at-menu',{},h('summary',{},h('span.long',{},'Map settings'),h('span.short',{'aria-hidden':'true'},'Map')),h('div.at-menu-body',{},
     field('Region shortcut',region),form, comparison, h('label.at-check',{},mini,'Overview globe'),
     field('Colour theme',themeSelect),field('Fonts',typeSelect),field('Basemap',base),...effects,
     !map.gl ? h('small',{},'WebGL unavailable. Using the flat atlas fallback.') : null));
@@ -168,18 +170,18 @@ export function installAtlasTools(app) {
     const ri=D.recIndex[s.receptor], rec=D.model.receptors[ri];
     if(!rec){card.replaceChildren();return;}
     const wins=activeWindows(rec,s.month);
-    const lead=h('strong',{},wins.length?'Critical overlap window':'Exposure timing');
+    const lead=h('strong',{},wins.length?'Critical overlap window':'Overlap timing');
     const w=wins[0];
     if(w) {
       card.replaceChildren(lead,h('div',{},`Encounter: ${dayLabel(w.start_day)} to ${dayLabel(w.end_day)}${wins.length>1?` (+${wins.length-1} more)`:''}`),
-        h('div',{},`Emitted: ${fmt(w.dominant_emission_months || [],x=>MON[x.month-1]) || 'No attribution'}`),
-        h('div',{},`Sources: ${fmt(w.dominant_sources || [],x=>{const a=D.model.sources.find(z=>z.source_id===x.source_id);return a?.name || (a?.country ? a.country + ' outlet ' + x.source_id : x.source_id);}) || 'No attribution'}`));
+        h('div',{},`Released: ${fmt(w.dominant_emission_months || [],x=>MON[x.month-1]) || 'No attribution'}`),
+        h('div',{},`Rivers: ${fmt(w.dominant_sources || [],x=>{const a=D.model.sources.find(z=>z.source_id===x.source_id);return a ? srcLabel(a) : x.source_id;}) || 'No attribution'}`));
     } else {
       const x=encounterBreakdown(D,ri,s.month);
       const months=Array.from(x.byEm,(value,i)=>({month:i+1,share:x.tot?value/x.tot:0})).sort((a,b)=>b.share-a.share);
       const note=rec.group==='wildlife' && !app.habitatFor(rec.id,s.month) ? 'No tracking data for this month.' : '\u00a0No critical window starts or overlaps this month.';
       card.replaceChildren(lead,h('div',{},`Encounter month: ${MONTHS[s.month]}`),
-        h('div',{},x.tot?`Emitted: ${fmt(months,x=>MON[x.month-1])}`:note.trim()));
+        h('div',{},x.tot?`Released: ${fmt(months,x=>MON[x.month-1])}`:note.trim()));
     }
   }
   return {layout,update};

@@ -16,14 +16,19 @@
 </head>
 <body>
   <div id="app" class="mode-pathways">
+    <a class="skip-link" href="#column">Skip to the text</a>
     <header class="masthead">
       <a class="wordmark" href="./">Plastic <span>Pathways</span></a>
-      <nav class="modes" role="tablist" aria-label="Views">
-        <button role="tab" data-mode="pathways" aria-selected="true">Pathways</button>
-        <button role="tab" data-mode="exposure" aria-selected="false">Exposure</button>
-        <button role="tab" data-mode="sources" aria-selected="false">Sources</button>
-        <button role="tab" data-mode="plan" aria-selected="false">Plan</button>
-        <button role="tab" data-mode="evidence" aria-selected="false">Evidence</button>
+      <div class="ui-switch" role="group" aria-label="How to view the atlas">
+        <button type="button" data-ui="story" aria-pressed="false"><span class="long">Guided story</span><span class="short" aria-hidden="true">Story</span></button>
+        <button type="button" data-ui="explore" aria-pressed="false"><span class="long">Explore the model</span><span class="short" aria-hidden="true">Explore</span></button>
+      </div>
+      <nav class="modes" role="tablist" aria-label="Model views">
+        <button role="tab" data-mode="pathways" aria-selected="true">Follow plastic</button>
+        <button role="tab" data-mode="exposure" aria-selected="false">Wildlife at risk</button>
+        <button role="tab" data-mode="sources" aria-selected="false">Find the source</button>
+        <button role="tab" data-mode="plan" aria-selected="false">Test a solution</button>
+        <button role="tab" data-mode="evidence" aria-selected="false">The science</button>
       </nav>
       <button class="provenance-btn" type="button">Research model, not a forecast</button>
     </header>
@@ -39,7 +44,7 @@
       </div>
       <div class="divider" hidden>
         <div class="bar"></div>
-        <span class="tag l">No action</span>
+        <span class="tag l">Without intervention</span>
         <span class="tag r">With this plan</span>
         <button class="handle" type="button" aria-label="Move comparison divider. Use left and right arrow keys.">⇔</button>
       </div>
@@ -49,7 +54,7 @@
       </div>
     </main>
 
-    <aside class="column" id="column" aria-label="Controls and findings">
+    <aside class="column" id="column" aria-label="Story and controls" tabindex="-1">
       <div class="column-inner" id="panel"></div>
     </aside>
 
