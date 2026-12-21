@@ -7,6 +7,7 @@ import {
 } from './model/plan.js';
 import { renderPanel, srcLabel } from './ui/panels.js';
 import { installAtlasTools, updateMapFields, activeWindows } from './ui/atlas.js';
+import { worldContextLayer } from './viz/world-context.js';
 import { C, onTheme } from './viz/palette.js';
 import { timeline } from './ui/timeline.js';
 import { h, bindTips, sig, num, MONTHS } from './ui/dom.js';
@@ -34,8 +35,8 @@ function start(D) {
   const o = D.model.optimization;
   const store = createStore({
     mode: 'pathways', month: 8, playing: false, playback: 1, comparison: 'swipe',
-    opacity: Object.fromEntries(['density','currents','tracks','sources','reefs','turtles','overlap','coverage'].map(k => [k, 1])),
-    layers: { density: true, currents: true, tracks: true, sources: true, reefs: true, turtles: true, overlap: true, coverage: false },
+    opacity: Object.fromEntries(['density','currents','tracks','sources','reefs','turtles','overlap','coverage','worldReefs','worldMigration'].map(k => [k, 1])),
+    layers: { density: true, currents: true, tracks: true, sources: true, reefs: true, turtles: true, overlap: true, coverage: false, worldReefs: true, worldMigration: true },
     receptor: 'W_EREIMB_BON', pop: 'W_EREIMB_BON', source: -1,
     plan: { mode: 'balanced', budget: o.default_budget, lam: 0.5, annualCap: 0, monthlyCap: 0 },
     planRes: null, planBusy: false, planError: null, api: null, compareX: 0.62,
@@ -159,6 +160,7 @@ function start(D) {
   map.addLayer(revealLayer(app));
   map.addLayer(hoverLayer(app));
   map.addLayer(paneTitleLayer(app));
+  map.addLayer(worldContextLayer(app));
 
   // ------------------------------------------------------------ plan solving
   let planSeq = 0;

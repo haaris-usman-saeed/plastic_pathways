@@ -55,6 +55,10 @@ Region without leaving the current view. Map settings includes region shortcuts 
 overview globe, five basemaps and independent colour and font choices. Layers can be toggled and
 faded. Plan supports swipe, linked baseline/plan and baseline/prevented comparisons.
 
+The Globe and World views include selected UNESCO coral sites and NOAA-sourced schematic marine
+migration corridors, with sources and toggles under Layers. These are reference geography, not
+individual tracks or inputs to the regional model.
+
 The timeline marks months overlapping critical windows. The exposure card separates dates of
 encounter from source emission months using the same model bundle; offshore drift and
 co-occurrence are outputs of the model, not observed animal impacts.

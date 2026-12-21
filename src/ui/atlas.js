@@ -1,5 +1,6 @@
 import { h, MON, MONTHS, dayLabel, pctSmart, sig } from './dom.js';
 import { applyTheme, THEMES, TYPE } from '../viz/palette.js';
+import { WORLD_REEFS, WORLD_MIGRATIONS } from '../viz/world-context.js';
 import { MONTH_START, encounterBreakdown } from '../model/plan.js';
 
 export function activeWindows(rec, month) {
@@ -35,7 +36,7 @@ export function updateMapFields(app) {
   }
 }
 
-const names = {density:'Plastic afloat',currents:'Current tracers',tracks:'Drift tracks',sources:'River outlets',reefs:'Reef footprints',turtles:'Turtle habitat',overlap:'Spatial co-occurrence',coverage:'Gap-filled currents'};
+const names = {density:'Plastic afloat',currents:'Current tracers',tracks:'Drift tracks',sources:'River outlets',reefs:'Reef footprints',turtles:'Turtle habitat',overlap:'Spatial co-occurrence',coverage:'Gap-filled currents',worldReefs:'Global coral sites',worldMigration:'Migration corridors'};
 const zones = {'Full model region':null, 'Gulf of Mexico':[-89,24,1.8], 'Caribbean Sea':[-74,17,1.8], 'Western Atlantic':[-65,30,1.7]};
 const single = {id:'main',sel:0};
 const baseline = {id:'a',sel:0,title:'No action'}, action={id:'b',sel:1,title:'With this plan'}, avoided={id:'b',sel:2,title:'Plastic prevented'};
@@ -102,19 +103,33 @@ export function installAtlasTools(app) {
     field('Colour theme',themeSelect),field('Fonts',typeSelect),field('Basemap',base),...effects,
     !map.gl ? h('small',{},'WebGL unavailable. Using the flat atlas fallback.') : null));
   const toggles = new Map();
+  const worldControls=[];
   const layerControls=Object.entries(names).map(([k,name])=>{
     const input=h('input',{type:'checkbox',onchange:e=>store.set(s=>({layers:{...s.layers,[k]:e.target.checked}}))});
     toggles.set(k,input);
     const opacity=h('input',{type:'range',min:0,max:100,value:100,step:5,'aria-label':`${name} opacity`,oninput:e=>store.set(s=>({opacity:{...s.opacity,[k]:Number(e.target.value)/100}}))});
-    return h('div.at-layer',{},h('label.at-check',{},input,name),opacity);
+    const row=h('div.at-layer',{},h('label.at-check',{},input,name),opacity);
+    if(k.startsWith('world'))worldControls.push(row);
+    return row;
   });
-  const layers=h('details.at-menu',{},h('summary',{},'Layers'),h('div.at-menu-body',{},...layerControls));
+  const link = x => h('a',{href:x.url,target:'_blank',rel:'noopener noreferrer'},x.name);
+  const refs = h('details.at-world-sources',{},h('summary',{},'Global layer sources'),h('p',{},'Approximate reef sites and schematic migration corridors. Not tracks or model inputs.'),h('ul',{},...[...WORLD_REEFS,...WORLD_MIGRATIONS].map(x=>h('li',{},link(x)))));
+  const globalKey=h('aside.at-world-key',{'aria-label':'Global map key'},h('span.at-world-reef',{},'Coral sites'),h('span.at-world-route',{},'Migration corridors (schematic)'),h('small',{},'Context only · not model results'));
+  const layers=h('details.at-menu',{},h('summary',{},'Layers'),h('div.at-menu-body',{},...layerControls,refs));
+  const applyGlobal = s => {
+    const world = map.proj !== 'region';
+    worldControls.forEach(el=>el.hidden=!world); refs.hidden=!world;
+    globalKey.hidden=!world || !(s.layers.worldReefs || s.layers.worldMigration);
+    globalKey.querySelector('.at-world-reef').hidden=!s.layers.worldReefs;
+    globalKey.querySelector('.at-world-route').hidden=!s.layers.worldMigration;
+  };
+  map.on('projection',()=>applyGlobal(store.get()));
   const readout=h('span.at-coordinates',{},coords([map.cam.lon,map.cam.lat]));
   const scale=h('span.at-scale');
   const measure=h('div.at-measure',{},scale,readout);
   const card=h('section.at-window',{'aria-label':'Exposure timing',hidden:true});
   const mapStage=document.querySelector('#stage');
-  mapStage.append(card,measure);
+  mapStage.append(card,measure,globalKey);
   mount.prepend(h('div.at-toolbar',{},projection,spin,layers,appearance,panel));
   map.on('hover',ll=>{readout.textContent=coords(ll || [map.cam.lon,map.cam.lat]);});
   map.on('view',v=>{
@@ -143,6 +158,7 @@ export function installAtlasTools(app) {
   let lastCard='';
   function update(s) {
     toggles.forEach((el,k)=>{el.checked=s.layers[k];});
+    applyGlobal(s);
     const show=['exposure','sources'].includes(s.mode);
     card.hidden=!show;
     const key=`${s.mode}:${s.receptor}:${s.month}`;

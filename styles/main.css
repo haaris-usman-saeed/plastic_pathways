@@ -433,3 +433,13 @@ table.ev td { color: var(--salt-2); font-size: 13px; line-height: 1.45; }
   .tl-m span { font-size:9px; }
   .at-window{max-width:63%;}
 }
+
+.at-layer[hidden],.at-world-key[hidden],.at-world-key [hidden],.at-world-sources[hidden]{display:none}
+.at-world-key{position:absolute;z-index:10;top:12px;right:12px;display:grid;gap:3px;padding:7px 9px;background:var(--panel);border:1px solid var(--rule-strong);font-size:11px;pointer-events:none}
+.at-world-key span::before{display:inline-block;margin-right:6px;vertical-align:middle;content:""}
+.at-world-reef::before{border:1px solid var(--coral);width:7px;height:7px;border-radius:50%}
+.at-world-route::before{border-bottom:1px dashed var(--current);width:13px}
+.at-world-key small,.at-world-sources p{color:var(--salt-2)}
+.at-world-sources{font-size:12px}.at-world-sources a{color:var(--current)}.at-world-sources ul{padding-left:17px}
+.mode-exposure .at-world-key,.mode-sources .at-world-key{top:auto;bottom:calc(var(--tl) + 85px)}
+@media(max-width:860px){.mode-exposure .at-world-key,.mode-sources .at-world-key{bottom:98px}}
