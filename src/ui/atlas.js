@@ -1,5 +1,6 @@
 import { h, MON, MONTHS, dayLabel, pctSmart, sig } from './dom.js';
 import { applyTheme, THEMES, TYPE } from '../viz/palette.js';
+import { BASIN_SOURCES } from '../viz/basin-context.js';
 import { WORLD_REEFS, WORLD_MIGRATIONS } from '../viz/world-context.js';
 import { MONTH_START, encounterBreakdown } from '../model/plan.js';
 
@@ -36,7 +37,7 @@ export function updateMapFields(app) {
   }
 }
 
-const names = {density:'Plastic afloat',currents:'Current tracers',tracks:'Drift tracks',sources:'River outlets',reefs:'Reef footprints',turtles:'Turtle habitat',overlap:'Spatial co-occurrence',coverage:'Gap-filled currents',worldReefs:'Global coral sites',worldMigration:'Migration corridors'};
+const names = {density:'Plastic afloat',currents:'Current tracers',tracks:'Drift tracks',sources:'River outlets',reefs:'Reef footprints',turtles:'Turtle habitat',overlap:'Spatial co-occurrence',coverage:'Gap-filled currents',worldReefs:'Global coral sites',worldMigration:'Migration corridors',worldPlastic:'Plastic drift (illustrative)',worldCurrents:'Basin currents (schematic)'};
 const zones = {'Full model region':null, 'Gulf of Mexico':[-89,24,1.8], 'Caribbean Sea':[-74,17,1.8], 'Western Atlantic':[-65,30,1.7]};
 const single = {id:'main',sel:0};
 const baseline = {id:'a',sel:0,title:'No action'}, action={id:'b',sel:1,title:'With this plan'}, avoided={id:'b',sel:2,title:'Plastic prevented'};
@@ -113,15 +114,15 @@ export function installAtlasTools(app) {
     return row;
   });
   const link = x => h('a',{href:x.url,target:'_blank',rel:'noopener noreferrer'},x.name);
-  const refs = h('details.at-world-sources',{},h('summary',{},'Global layer sources'),h('p',{},'Approximate reef sites and schematic migration corridors. Not tracks or model inputs.'),h('ul',{},...[...WORLD_REEFS,...WORLD_MIGRATIONS].map(x=>h('li',{},link(x)))));
-  const globalKey=h('aside.at-world-key',{'aria-label':'Global map key'},h('span.at-world-reef',{},'Coral sites'),h('span.at-world-route',{},'Migration corridors (schematic)'),h('small',{},'Context only · not model results'));
+  const refs = h('details.at-world-sources',{},h('summary',{},'Global layer sources'),h('p',{},'Reef sites, generalized migration and currents, and illustrative plastic circulation. No individual tracking, measured velocities or model results.'),h('ul',{},...[...BASIN_SOURCES,...WORLD_REEFS,...WORLD_MIGRATIONS].map(x=>h('li',{},link(x)))));
+  const globalKey=h('aside.at-world-key',{'aria-label':'Global map key'},h('span.at-world-reef',{},'Coral sites'),h('span.at-world-whale',{},'Whale migration'),h('span.at-world-turtle',{},'Turtle migration'),h('span.at-world-plastic',{},'Plastic drift'),h('span.at-world-current',{},'Surface currents'),h('small',{},'Schematic paths · not model results'));
   const layers=h('details.at-menu',{},h('summary',{},'Layers'),h('div.at-menu-body',{},...layerControls,refs));
   const applyGlobal = s => {
     const world = map.proj !== 'region';
     worldControls.forEach(el=>el.hidden=!world); refs.hidden=!world;
-    globalKey.hidden=!world || !(s.layers.worldReefs || s.layers.worldMigration);
+    globalKey.hidden=!world || !['worldReefs','worldMigration','worldPlastic','worldCurrents'].some(k=>s.layers[k]);
     globalKey.querySelector('.at-world-reef').hidden=!s.layers.worldReefs;
-    globalKey.querySelector('.at-world-route').hidden=!s.layers.worldMigration;
+    for (const [key,cls] of [['worldMigration','whale'],['worldMigration','turtle'],['worldPlastic','plastic'],['worldCurrents','current']]) globalKey.querySelector('.at-world-'+cls).hidden=!s.layers[key];
   };
   map.on('projection',()=>applyGlobal(store.get()));
   const readout=h('span.at-coordinates',{},coords([map.cam.lon,map.cam.lat]));

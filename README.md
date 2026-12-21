@@ -56,8 +56,10 @@ overview globe, five basemaps and independent colour and font choices. Layers ca
 faded. Plan supports swipe, linked baseline/plan and baseline/prevented comparisons.
 
 The Globe and World views include selected UNESCO coral sites and NOAA-sourced schematic marine
-migration corridors, with sources and toggles under Layers. These are reference geography, not
-individual tracks or inputs to the regional model.
+migration corridors, plus schematic currents and illustrative plastic drift around the five
+subtropical gyres. Find sources and toggles under Layers. Global paths are reference geography,
+not measured tracks, velocity fields or inputs to the regional model. The regional view keeps
+the calculated plastic trajectories and OSCAR current tracer layer.
 
 The timeline marks months overlapping critical windows. The exposure card separates dates of
 encounter from source emission months using the same model bundle; offshore drift and

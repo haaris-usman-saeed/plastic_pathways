@@ -443,3 +443,9 @@ table.ev td { color: var(--salt-2); font-size: 13px; line-height: 1.45; }
 .at-world-sources{font-size:12px}.at-world-sources a{color:var(--current)}.at-world-sources ul{padding-left:17px}
 .mode-exposure .at-world-key,.mode-sources .at-world-key{top:auto;bottom:calc(var(--tl) + 85px)}
 @media(max-width:860px){.mode-exposure .at-world-key,.mode-sources .at-world-key{bottom:98px}}
+
+.at-world-whale::before,.at-world-turtle::before,.at-world-plastic::before,.at-world-current::before{width:14px}
+.at-world-whale::before{border-bottom:2px dashed #d9b5f2}
+.at-world-turtle::before{border-bottom:2px dashed #aadd85}
+.at-world-plastic::before{border-bottom:2px dotted var(--plastic)}
+.at-world-current::before{border-bottom:2px solid #79bed8}

@@ -35,8 +35,8 @@ function start(D) {
   const o = D.model.optimization;
   const store = createStore({
     mode: 'pathways', month: 8, playing: false, playback: 1, comparison: 'swipe',
-    opacity: Object.fromEntries(['density','currents','tracks','sources','reefs','turtles','overlap','coverage','worldReefs','worldMigration'].map(k => [k, 1])),
-    layers: { density: true, currents: true, tracks: true, sources: true, reefs: true, turtles: true, overlap: true, coverage: false, worldReefs: true, worldMigration: true },
+    opacity: Object.fromEntries(['density','currents','tracks','sources','reefs','turtles','overlap','coverage','worldReefs','worldMigration','worldPlastic','worldCurrents'].map(k => [k, 1])),
+    layers: { density: true, currents: true, tracks: true, sources: true, reefs: true, turtles: true, overlap: true, coverage: false, worldReefs: true, worldMigration: true, worldPlastic: true, worldCurrents: true },
     receptor: 'W_EREIMB_BON', pop: 'W_EREIMB_BON', source: -1,
     plan: { mode: 'balanced', budget: o.default_budget, lam: 0.5, annualCap: 0, monthlyCap: 0 },
     planRes: null, planBusy: false, planError: null, api: null, compareX: 0.62,
