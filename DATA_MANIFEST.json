@@ -1,0 +1,131 @@
+{
+  "schema": "plastic-pathways data manifest 1.0",
+  "retrieved": "2026-12-20/21",
+  "location": "data/raw/ (git-ignored); processed caches in data/processed/, browser bundle in data/bundle/",
+  "datasets": [
+    {
+      "id": "meijer2021",
+      "name": "Riverine plastic emissions to the ocean, mid-point estimate (Meijer et al. 2021)",
+      "provider": "figshare (authors' data release)",
+      "doi": "10.6084/m9.figshare.14515590",
+      "paper_doi": "10.1126/sciadv.aaz5803",
+      "url": "https://ndownloader.figshare.com/files/27807774",
+      "licence": "see the figshare record (not checked in this build); cite the paper",
+      "status": "acquired",
+      "evidence_level": "real input (modelled estimate, not measurement)",
+      "use": "Module 1 annual emissions per outlet; field dots_exten (t/yr); 31,819 outlets, 1,005,984 t/yr global",
+      "files": ["data/raw/meijer2021/Meijer2021_midpoint_emissions.shp (+ .dbf .shx .prj)"]
+    },
+    {
+      "id": "oscar",
+      "name": "OSCAR third-degree 5-day surface currents (15 m), ESR/JPL",
+      "provider": "NOAA CoastWatch ERDDAP, dataset jplOscar",
+      "url": "https://coastwatch.pfeg.noaa.gov/erddap/griddap/jplOscar",
+      "licence": "see PO.DAAC / ESR OSCAR terms (not checked in this build); cite ESR/JPL OSCAR",
+      "status": "acquired (2012 used; 2013 and 2014 downloaded, 2013 too sparse on this server)",
+      "evidence_level": "real input",
+      "use": "Module 2 advection; 2012 cycle recycled with period 366 d; spatial gaps Laplace-in-painted and flagged",
+      "files": ["data/raw/oscar/oscar_2012.nc", "data/raw/oscar/oscar_2013.nc", "data/raw/oscar/oscar_2014.nc"]
+    },
+    {
+      "id": "natural_earth",
+      "name": "Natural Earth 10m land, 10m rivers and lake centrelines, 50m admin-0 countries (v5.1.1)",
+      "provider": "Natural Earth via naciscdn.org",
+      "url": "https://naciscdn.org/naturalearth/10m/physical/ne_10m_land.zip",
+      "licence": "public domain",
+      "status": "acquired",
+      "evidence_level": "real input",
+      "use": "1/20 deg land mask and beaching; river names for outlets (within 15 km); country of outlet",
+      "files": ["data/raw/natural_earth/"]
+    },
+    {
+      "id": "unep_wcmc_reefs",
+      "name": "Global Distribution of Coral Reefs v4.1 (UNEP-WCMC, WorldFish, WRI, TNC)",
+      "provider": "UNEP-WCMC ArcGIS FeatureServer",
+      "url": "https://data-gis.unep-wcmc.org/server/rest/services/HabitatsAndBiotopes/Global_Distribution_of_Coral_Reefs/FeatureServer/1/query",
+      "product_page": "https://resources.unep-wcmc.org/products/0613604367334836863f5c0c10e452bf",
+      "licence": "UNEP-WCMC data licence terms apply (see product page; not checked in this build)",
+      "status": "acquired (903 polygons in domain)",
+      "evidence_level": "real input",
+      "use": "Module 4 reef footprints, rasterised at 1/100 deg, grouped by MEOW ecoregion; 20 km ocean-only proximity buffers",
+      "files": ["data/raw/unep_wcmc_reefs/reefs_0.geojson", "data/raw/unep_wcmc_reefs/reefs_500.geojson"]
+    },
+    {
+      "id": "meow",
+      "name": "Marine Ecoregions of the World (WCMC036 MEOW/PPOW 2007/2012)",
+      "provider": "UNEP-WCMC ArcGIS FeatureServer",
+      "url": "https://data-gis.unep-wcmc.org/server/rest/services/Bio-geographicalRegions/WCMC036_MEOW_PPOW_2007_2012/FeatureServer/0/query",
+      "licence": "UNEP-WCMC data licence terms apply (not checked in this build)",
+      "status": "acquired",
+      "evidence_level": "real input",
+      "use": "Grouping reef polygons into 11 Atlantic ecoregions; 25 non-Atlantic polygons excluded",
+      "files": ["data/raw/meow/meow_domain.geojson"]
+    },
+    {
+      "id": "obis_bonaire_turtles",
+      "name": "Sea turtle tracking in Bonaire 2003-2011",
+      "provider": "OBIS API v3, dataset 5ab87d96-5ef6-4886-b295-4e08d01ab65a; rights holder Sea Turtle Conservation Bonaire",
+      "url": "https://api.obis.org/v3/occurrence?datasetid=5ab87d96-5ef6-4886-b295-4e08d01ab65a",
+      "licence": "CC BY-NC 4.0",
+      "status": "acquired",
+      "evidence_level": "real input",
+      "use": "Module 3 habitat use: loggerhead 4, green 3, hawksbill 13 individuals after QC (90 duplicates, 338 fixes over 10 km/h removed)",
+      "sensitivity": "positions are only shown as 50 km kernel-smoothed monthly habitat use on a 0.5 deg grid",
+      "files": ["data/raw/obis_turtles/5ab87d96-5ef6-4886-b295-4e08d01ab65a_p0.json"]
+    },
+    {
+      "id": "obis_jupiter_inlet",
+      "name": "Jupiter Inlet Green Turtle Telemetry Study (Ocean Tracking Network)",
+      "provider": "OBIS API v3, dataset 66679686-8047-4c81-a3b6-ea5799fd6a0b",
+      "licence": "CC BY 4.0",
+      "status": "acquired, excluded",
+      "reason": "acoustic telemetry: positions are receiver locations, not animal positions, so not usable as habitat use"
+    },
+    {
+      "id": "mansfield_turtles",
+      "name": "Mansfield et al. loggerhead satellite tracks",
+      "provider": "Dryad, doi:10.5061/dryad.x95x69ph9",
+      "url": "https://datadryad.org/dataset/doi%3A10.5061/dryad.x95x69ph9",
+      "licence": "Dryad datasets are released under CC0",
+      "status": "not acquired",
+      "reason": "Dryad file downloads returned HTTP 401/403 to unauthenticated requests on 2026-12-20; not worked around",
+      "how_to_add": "download the files in a browser into data/raw/mansfield_turtles/ and rerun scripts/build_model.sh; the loader detects the columns"
+    },
+    {
+      "id": "gdp_drifters",
+      "name": "NOAA Global Drifter Program 6-hourly quality-controlled positions",
+      "provider": "NOAA AOML ERDDAP (osmc.noaa.gov redirects to erddap.aoml.noaa.gov)",
+      "url": "https://erddap.aoml.noaa.gov/gdp/erddap/tabledap/drifter_6hour_qc",
+      "licence": "public domain",
+      "status": "not acquired",
+      "reason": "server returned HTTP 302/400 with empty bodies for every query tried on 2026-12-20/21; drifter validation reported as not evaluated"
+    },
+    {
+      "id": "glofas",
+      "name": "GloFAS historical river discharge (CEMS)",
+      "provider": "Copernicus EWDS",
+      "url": "https://ewds.climate.copernicus.eu/datasets/cems-glofas-historical",
+      "licence": "Copernicus licence",
+      "status": "not acquired",
+      "reason": "requires a Copernicus account and API key",
+      "consequence": "emissions use a constant daily rate (lambda = 0); a HYPOTHETICAL September-peaked profile is used only for a labelled sensitivity run"
+    },
+    {
+      "id": "hycom",
+      "name": "HYCOM GOFS 3.1 reanalysis",
+      "status": "not used",
+      "reason": "OSCAR met the spec's requirement for observation-based surface currents at lower download cost"
+    },
+    {
+      "id": "wdpa",
+      "name": "World Database on Protected Areas",
+      "status": "not used",
+      "reason": "out of scope for this build; reef protected status reported as not evaluated"
+    }
+  ],
+  "vendored_display_assets": [
+    {"file": "vendor/geo/land-50m.json, land-110m.json", "source": "world-atlas (Natural Earth derived)", "licence": "ISC / public domain"},
+    {"file": "vendor/d3.min.js, topojson-client.min.js", "licence": "ISC"},
+    {"file": "vendor/fonts/", "source": "Newsreader, Atkinson Hyperlegible Next", "licence": "SIL Open Font Licence"}
+  ]
+}

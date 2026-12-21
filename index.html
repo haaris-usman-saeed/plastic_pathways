@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Plastic Pathways</title>
+  <meta name="description" content="Where river plastic drifts in the Caribbean, Gulf of Mexico and western North Atlantic, where it overlaps sea turtles and reefs, and where a fixed budget would reduce that overlap most. A research model, not a forecast.">
+  <meta name="theme-color" content="#06141F">
+  <link rel="icon" href="data:,">
+  <link rel="preload" href="vendor/fonts/newsreader-roman.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="vendor/fonts/atkinson-next.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles/main.css">
+  <script src="vendor/d3.min.js"></script>
+  <script src="vendor/topojson-client.min.js"></script>
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <div id="app" class="mode-pathways">
+    <header class="masthead">
+      <a class="wordmark" href="./">Plastic <span>Pathways</span></a>
+      <nav class="modes" role="tablist" aria-label="Views">
+        <button role="tab" data-mode="pathways" aria-selected="true">Pathways</button>
+        <button role="tab" data-mode="exposure" aria-selected="false">Exposure</button>
+        <button role="tab" data-mode="sources" aria-selected="false">Sources</button>
+        <button role="tab" data-mode="plan" aria-selected="false">Plan</button>
+        <button role="tab" data-mode="evidence" aria-selected="false">Evidence</button>
+      </nav>
+      <button class="provenance-btn" type="button">Research model, not a forecast</button>
+    </header>
+
+    <main class="stage" id="stage" aria-label="Map of the modelled region. Scroll or use plus and minus to zoom, drag or arrow keys to pan, 0 to reset." tabindex="0">
+      <div class="map-legend" aria-hidden="true"></div>
+      <div class="map-ui">
+        <div class="zoom">
+          <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+          <button type="button" data-zoom="out" aria-label="Zoom out">−</button>
+          <button type="button" data-zoom="reset" aria-label="Show the whole region">⤢</button>
+        </div>
+      </div>
+      <div class="divider" hidden>
+        <div class="bar"></div>
+        <span class="tag l">No action</span>
+        <span class="tag r">With this plan</span>
+        <button class="handle" type="button" aria-label="Move comparison divider. Use left and right arrow keys.">⇔</button>
+      </div>
+      <div class="map-status" aria-live="polite">
+        <div class="msg">Loading the model</div>
+        <div class="progress"><i style="width: 10%"></i></div>
+      </div>
+    </main>
+
+    <aside class="column" id="column" aria-label="Controls and findings">
+      <div class="column-inner" id="panel"></div>
+    </aside>
+
+    <footer class="timeline" id="timeline" aria-label="Month"></footer>
+    <div class="tooltip" role="status" hidden></div>
+  </div>
+  <script>
+    // Module scripts never run from file://, so main.js cannot report this itself.
+    if (location.protocol === 'file:') {
+      var st = document.querySelector('.map-status');
+      st.innerHTML = '<div class="msg">This page needs the local server.</div>' +
+        '<p class="err">From the project folder run <code>.venv/bin/python serve.py</code> and open http://127.0.0.1:5173.</p>';
+    }
+  </script>
+</body>
+</html>

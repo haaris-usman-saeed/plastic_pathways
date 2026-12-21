@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+*.log
+# local datasets dropped in for testing
+data/manifest.json
+.venv/
+data/raw/
+data/processed/*.pkl
+.claude/
