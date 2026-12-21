@@ -334,8 +334,8 @@ function planPanel(app) {
     results.replaceChildren(...[
       pr,
       h('div.headline', {},
-        h('div', {}, h('div.v', { style: { color: C.turtle2 } }, pct(ev.J_wildlife)), h('div.k', {}, 'less modelled plastic overlap with turtle habitat (mean of 3 populations)')),
-        h('div', {}, h('div.v', { style: { color: C.coral } }, pct(ev.J_reef)), h('div.k', {}, `less modelled plastic overlap with reefs (mean of ${o.objective_receptors.filter((id, k) => o.objective_groups[k] === 'reef' && o.B[k] > 0).length})`))),
+        h('div', {}, h('div.v', { style: { borderTopColor: C.turtle2 } }, pct(ev.J_wildlife)), h('div.k', {}, 'less modelled plastic overlap with turtle habitat (mean of 3 populations)')),
+        h('div', {}, h('div.v', { style: { borderTopColor: C.coral } }, pct(ev.J_reef)), h('div.k', {}, `less modelled plastic overlap with reefs (mean of ${o.objective_receptors.filter((id, k) => o.objective_groups[k] === 'reef' && o.B[k] > 0).length})`))),
       h('p.contrast', {}, `Stops ${num(ev.prevented_tonnes)} of ${num(D.E.reduce((a, x) => a + x, 0))} t (${pct(ev.prevented_tonnes / D.E.reduce((a, x) => a + x, 0))}), using ${num(ev.cost)} of ${num(b)} units.${r.binding?.length ? ` Limited by ${bindingText(r.binding)}.` : ''}`),
       h('h3', {}, 'Compared with conventional rules, same budget'),
       table,

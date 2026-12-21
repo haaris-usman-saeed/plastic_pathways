@@ -92,6 +92,7 @@ export function createStory(app) {
       key: 'problem', short: 'The problem', timeline: false,
       apply() {
         store.set({ mode: 'pathways', source: -1, month: 8, layers: L('density', 'sources', 'worldPlastic', 'worldCurrents'), planRes: null, opacity: OP(store, 1) });
+        app.setBasemap?.('planetary');   // the opening globe is the satellite Earth
         map.flyTo({ proj: 'globe', lon: map.domainCenter[0] + 6, lat: 20, z: 1 });
         clearTimeout(st.spinT); st.spinT = setTimeout(() => { if (st.stage === 0 && map.proj === 'globe') map.startSpin(); }, 1900);
       },
@@ -104,7 +105,6 @@ export function createStory(app) {
           h('p.story-scope', {}, `This model follows ${S.length} river outlets around the Gulf of Mexico, the Caribbean and the western North Atlantic, carried by the surface currents of 2012, and asks where their plastic meets ${pops} tracked sea-turtle populations and ${reefs} reef regions.`),
           h('p.story-hint', {}, 'The lines on the globe are schematic global currents and plastic accumulation zones, drawn for context. The modelled region is the outlined box.'),
           evidenceLine('schematic', 'published'),
-          h('div.story-actions', {}, h('button.btn', { type: 'button', onclick: () => go(1) }, 'Follow the plastic →')),
         ];
       },
     },
@@ -363,7 +363,7 @@ export function createStory(app) {
       table,
       h('p.finding', {}, finding),
       h('p.note.tight', {}, 'The map now compares the whole year without intervention (left) with your plan (right). Drag the divider. Green wedges show each river’s share stopped.'),
-      h('div.story-actions.tight', {}, h('button.btn.btn-quiet', { type: 'button', onclick: () => go(5) }, 'Turn this into a plan →')),
+      h('div.story-actions.tight', {}, h('button.btn.btn-quiet', { type: 'button', onclick: () => go(5) }, 'Turn this into a plan')),
     );
   }
 
@@ -459,7 +459,8 @@ export function createStory(app) {
   const top = h('div.story-top', {}, h('div.story-progress', {}, stepLabel, skip), steps);
   const sections = stages.map((s, i) => h('section.story-stage', { 'data-i': i, 'aria-labelledby': `story-h-${i}` }));
   const back = h('button.btn.btn-quiet', { type: 'button', onclick: () => go(st.stage - 1) }, 'Back');
-  const next = h('button.btn', { type: 'button', onclick: () => go(st.stage + 1) }, 'Next');
+  const nextK = h('span.nx-k', {}, 'Next'); const nextT = h('span.nx-t', {});
+  const next = h('button.btn.story-next', { type: 'button', onclick: () => go(st.stage + 1) }, nextK, nextT);
   const nav = h('div.story-nav', {}, back, next);
   const el = h('div.story', {}, top, h('div.story-body', {}, ...sections), nav, announce);
 
@@ -475,9 +476,10 @@ export function createStory(app) {
     const changed = i !== st.stage || !st.applied;
     st.stage = i;
     steps.querySelectorAll('button').forEach((b, k) => { b.setAttribute('aria-current', k === i ? 'step' : 'false'); b.classList.toggle('is-done', k < i); });
-    stepLabel.replaceChildren(h('span.num', {}, `${i + 1} / ${stages.length}`), ' ', stages[i].short);
+    stepLabel.replaceChildren(h('b', {}, stages[i].short), h('span.sw-of', {}, `${i + 1} of ${stages.length}`));
     back.disabled = i === 0; next.hidden = i === stages.length - 1;
-    next.textContent = i === stages.length - 2 ? 'See the plan' : 'Next';
+    // the forward button names where it goes
+    if (i < stages.length - 1) { nextT.textContent = stages[i + 1].short; next.setAttribute('aria-label', `Next: ${stages[i + 1].short}`); }
     sections.forEach((sec, k) => sec.classList.toggle('is-active', k === i));
     if (scroll && scroller) {
       programmatic = performance.now();
@@ -494,6 +496,7 @@ export function createStory(app) {
     const run = () => {
       st.applied = true;
       if (i !== 1) app.revealOrder = null;
+      if (i !== 0) app.setBasemap?.('bathymetric');
       app.setTimelineVisible(stages[i].timeline);
       stages[i].apply();
       if (i === 5) drawAction();

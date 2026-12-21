@@ -95,8 +95,10 @@ export function installAtlasTools(app) {
   let theme='atlas',type='atlas';
   const themeSelect=pick('Colour theme',Object.fromEntries(Object.entries(THEMES).map(([k,v])=>[k,v.label])),v=>{theme=v;applyTheme(theme,type);});
   const typeSelect=pick('Map and interface fonts',Object.fromEntries(Object.entries(TYPE).map(([k,v])=>[k,v.label])),v=>{type=v;applyTheme(theme,type);});
-  const base=pick('Basemap',{original:'Flat atlas',planetary:'Planetary',bathymetric:'Bathymetric',scientific:'Scientific',circulation:'Surface circulation'},v=>map.setLook({basemap:v}));
+  const base=pick('Basemap',{original:'Flat atlas',planetary:'Planetary',bathymetric:'Bathymetric',scientific:'Scientific',circulation:'Surface circulation'},v=>{app.basemapChosen=true;map.setLook({basemap:v});});
   base.value=map.look.basemap; base.disabled=!map.gl;
+  // the story may change the basemap scene by scene until the visitor picks one
+  app.setBasemap=(v)=>{if(app.basemapChosen||!map.gl||map.look.basemap===v)return;map.setLook({basemap:v});base.value=v;};
   const effects=Object.entries({relief:'Relief',lighting:'Globe lighting',atmosphere:'Atmosphere'}).map(([k,name])=>{
     const e=h('input',{type:'checkbox',onchange:ev=>map.setLook({[k]:ev.target.checked})});e.checked=map.look[k];e.disabled=!map.gl;
     return h('label.at-check',{},e,name);
