@@ -34,7 +34,7 @@ export function exposureTimeline({ base, plan = null, known, windows = [], units
   // unknown periods (no habitat information): hatched
   const defs = el('defs', {}, s);
   const pat = el('pattern', { id: 'unk', width: 5, height: 5, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
-  el('line', { x1: 0, y1: 0, x2: 0, y2: 5, stroke: rgba(C.salt, 0.16), 'stroke-width': 1.4 }, pat);
+  el('line', { x1: 0, y1: 0, x2: 0, y2: 5, stroke: rgba(C.ink, 0.16), 'stroke-width': 1.4 }, pat);
   let d = 0;
   while (d < 366) {
     if (!known[d]) { let e = d; while (e < 366 && !known[e]) e++; el('rect', { x: x(d), y: m.t, width: x(e) - x(d), height: ih, fill: 'url(#unk)' }, s); d = e; } else d++;
@@ -43,23 +43,23 @@ export function exposureTimeline({ base, plan = null, known, windows = [], units
   for (const w of windows) {
     const segs = w.end_day >= w.start_day ? [[w.start_day, w.end_day + 1]] : [[w.start_day, 366], [0, w.end_day + 1]];
     for (const [a, b] of segs) {
-      el('rect', { x: x(a), y: m.t - 6, width: Math.max(1.5, x(b) - x(a)), height: ih + 6, fill: rgba(C.exposure, 0.16), 'data-tip': `<b>Critical window</b><br>${dayLabel(w.start_day)} – ${dayLabel(w.end_day)} (${w.n_days} days)<br><span class="t-sub">exposure above this receptor’s 90th percentile</span>` }, s);
+      el('rect', { x: x(a), y: m.t - 6, width: Math.max(1.5, x(b) - x(a)), height: ih + 6, fill: rgba(C.exposure, 0.16), 'data-tip': `<b>Critical window</b><br>${dayLabel(w.start_day)} – ${dayLabel(w.end_day)} (${w.n_days} days)<br><span class="t-sub">overlap in this habitat’s top tenth of days</span>` }, s);
       el('rect', { x: x(a), y: m.t - 6, width: Math.max(1.5, x(b) - x(a)), height: 2, fill: C.exposure }, s);
     }
   }
   // month ticks
   for (let k = 0; k < 12; k++) {
-    el('line', { x1: x(MONTH_START[k]), x2: x(MONTH_START[k]), y1: m.t + ih, y2: m.t + ih + 4, stroke: rgba(C.salt, 0.3) }, s);
+    el('line', { x1: x(MONTH_START[k]), x2: x(MONTH_START[k]), y1: m.t + ih, y2: m.t + ih + 4, stroke: rgba(C.ink, 0.3) }, s);
     const t = el('text', { x: x((MONTH_START[k] + MONTH_START[k + 1]) / 2), y: H - 6, 'text-anchor': 'middle', class: 'ax' }, s); t.textContent = MON[k][0];
   }
-  el('line', { x1: m.l, x2: W - m.r, y1: m.t + ih, y2: m.t + ih, stroke: rgba(C.salt, 0.3) }, s);
+  el('line', { x1: m.l, x2: W - m.r, y1: m.t + ih, y2: m.t + ih, stroke: rgba(C.ink, 0.3) }, s);
   const area = (arr) => {
     let p = `M${x(0)},${y(0)}`;
     for (let b = 0; b < nb; b++) { const a = b * 5, e = Math.min(366, a + 5); p += `L${x(a)},${y(arr[b])}L${x(e)},${y(arr[b])}`; }
     return `${p}L${x(366)},${y(0)}Z`;
   };
   el('path', { d: area(base), fill: rgba(C.exposure, 0.55), stroke: C.exposure, 'stroke-width': 1 }, s);
-  if (plan) el('path', { d: area(plan), fill: rgba(C.prevented, 0.0), stroke: C.salt, 'stroke-width': 1.4, 'stroke-dasharray': '3 2' }, s);
+  if (plan) el('path', { d: area(plan), fill: rgba(C.prevented, 0.0), stroke: C.ink, 'stroke-width': 1.4, 'stroke-dasharray': '3 2' }, s);
   // hover targets
   for (let b = 0; b < nb; b++) {
     const a = b * 5;
@@ -97,7 +97,7 @@ export function monthHeatmap({ rows, values, color = C.plastic, tip, label, colL
     for (let k = 0; k < 12; k++) {
       const v = values[i][k];
       el('rect', { x: lw + k * cw + 1, y: top + i * rh + 1, width: cw - 2, height: rh - 2, rx: 1,
-        fill: v > 0 ? rgba(color, 0.12 + 0.88 * Math.sqrt(v / (mx || 1))) : rgba(C.salt, 0.04),
+        fill: v > 0 ? rgba(color, 0.12 + 0.88 * Math.sqrt(v / (mx || 1))) : rgba(C.ink, 0.04),
         'data-tip': tip(i, k, v) }, s);
     }
   });
@@ -117,7 +117,7 @@ export function lagChart(hist, binDays, label) {
   for (const d of [0, 30, 60, 90, 120, 150, 180]) {
     const t = el('text', { x: m.l + (d / binDays) * bw, y: H - 4, 'text-anchor': d === 0 ? 'start' : 'middle', class: 'ax' }, s); t.textContent = d === 0 ? '0 days' : d;
   }
-  el('line', { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: rgba(C.salt, 0.3) }, s);
+  el('line', { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: rgba(C.ink, 0.3) }, s);
   return s;
 }
 
@@ -129,19 +129,19 @@ export function paretoChart({ front, marks, label }) {
   const mx = Math.min(1, Math.max(0.1, ...all) * 1.1);
   const x = (v) => m.l + (v / mx) * (W - m.l - m.r), y = (v) => H - m.b - (v / mx) * (H - m.t - m.b);
   for (let t = 0; t <= mx + 1e-9; t += mx > 0.5 ? 0.2 : 0.1) {
-    el('line', { x1: x(0), x2: x(mx), y1: y(t), y2: y(t), stroke: rgba(C.salt, t === 0 ? 0.3 : 0.07) }, s);
+    el('line', { x1: x(0), x2: x(mx), y1: y(t), y2: y(t), stroke: rgba(C.ink, t === 0 ? 0.3 : 0.07) }, s);
     const a = el('text', { x: m.l - 6, y: y(t) + 3.5, 'text-anchor': 'end', class: 'ax' }, s); a.textContent = pct(t);
     const b = el('text', { x: x(t), y: H - m.b + 14, 'text-anchor': 'middle', class: 'ax' }, s); b.textContent = pct(t);
   }
   const tx = el('text', { x: (m.l + W - m.r) / 2, y: H - 4, 'text-anchor': 'middle', class: 'ax' }, s); tx.textContent = 'Mean reduction, turtle populations';
   const ty = el('text', { x: 10, y: (m.t + H - m.b) / 2, 'text-anchor': 'middle', class: 'ax', transform: `rotate(-90 10 ${(m.t + H - m.b) / 2})` }, s); ty.textContent = 'Mean reduction, reefs';
   const fr = [...front].sort((a, b) => a.x - b.x);
-  if (fr.length) el('path', { d: fr.map((p, i) => `${i ? 'L' : 'M'}${x(p.x)},${y(p.y)}`).join(''), fill: 'none', stroke: rgba(C.salt, 0.45), 'stroke-width': 1.2 }, s);
-  for (const p of fr) el('circle', { cx: x(p.x), cy: y(p.y), r: 3, fill: C.abyss, stroke: C.salt2, 'stroke-width': 1.2, 'data-tip': `<b>Efficient plan</b> (${p.method}${p.lam != null ? `, turtle weight ${p.lam}` : ''})<br>turtles ${pct(p.x)}, reefs ${pct(p.y)}<br>${num(p.t)} t prevented` }, s);
+  if (fr.length) el('path', { d: fr.map((p, i) => `${i ? 'L' : 'M'}${x(p.x)},${y(p.y)}`).join(''), fill: 'none', stroke: rgba(C.ink, 0.45), 'stroke-width': 1.2 }, s);
+  for (const p of fr) el('circle', { cx: x(p.x), cy: y(p.y), r: 3, fill: C.abyss, stroke: C.ink2, 'stroke-width': 1.2, 'data-tip': `<b>Efficient plan</b> (${p.method}${p.lam != null ? `, turtle weight ${p.lam}` : ''})<br>turtles ${pct(p.x)}, reefs ${pct(p.y)}<br>${num(p.t)} t prevented` }, s);
   for (const p of marks) {
     if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
     const r = p.kind === 'current' ? 6 : 4.5;
-    const c = el('circle', { cx: x(p.x), cy: y(p.y), r, fill: p.kind === 'current' ? C.prevented : C.abyss, stroke: p.kind === 'current' ? C.salt : C.plastic, 'stroke-width': 2, 'data-tip': `<b>${esc(p.label)}</b><br>turtles ${pct(p.x)}, reefs ${pct(p.y)}${p.t != null ? `<br>${num(p.t)} t prevented` : ''}` }, s);
+    const c = el('circle', { cx: x(p.x), cy: y(p.y), r, fill: p.kind === 'current' ? C.prevented : C.abyss, stroke: p.kind === 'current' ? C.ink : C.plastic, 'stroke-width': 2, 'data-tip': `<b>${esc(p.label)}</b><br>turtles ${pct(p.x)}, reefs ${pct(p.y)}${p.t != null ? `<br>${num(p.t)} t prevented` : ''}` }, s);
     void c;
     if (p.tag) { const t = el('text', { x: x(p.x) + r + 4, y: y(p.y) + 4, class: 'ax lab' }, s); t.textContent = p.tag; }
   }
@@ -156,7 +156,7 @@ export function reductionBars(rows, label) {
   rows.forEach((r, i) => {
     const yy = i * rh;
     const t = el('text', { x: lw - 6, y: yy + 12, 'text-anchor': 'end', class: 'ax lab' }, s); t.textContent = r.label;
-    el('rect', { x: lw, y: yy + 4, width: x(1) - lw, height: 9, fill: rgba(C.salt, 0.05) }, s);
+    el('rect', { x: lw, y: yy + 4, width: x(1) - lw, height: 9, fill: rgba(C.ink, 0.05) }, s);
     if (Number.isFinite(r.value)) {
       el('rect', { x: lw, y: yy + 4, width: Math.max(1, x(Math.max(0, r.value)) - lw), height: 9, fill: r.group === 'wildlife' ? C.turtle2 : C.coral, rx: 1 }, s);
       const v = el('text', { x: x(Math.max(0, r.value)) + 4, y: yy + 12, class: 'ax' }, s); v.textContent = pct(r.value);

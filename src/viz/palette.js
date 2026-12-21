@@ -11,6 +11,7 @@ export const THEMES = {
     land: '#1F2E35', coast: 'rgba(214, 222, 214, 0.42)', graticule: 'rgba(141, 182, 206, 0.075)',
     salt: '#ECE5D5', salt2: '#A7B6BD', salt3: '#6E8591', rule: 'rgba(236, 229, 213, 0.13)', ruleStrong: 'rgba(236, 229, 213, 0.28)',
     panel: 'rgba(6, 20, 31, 0.86)',
+    paper: '#E8E3D8', paper2: '#DED8CB', paper3: '#F1EDE5', ink: '#14202A', ink2: '#46525A', ink3: '#565E5C', signalInk: '#8A5300',
     current: '#8DB6CE', plastic: '#D38E11', plasticHead: '#F6D58C', exposure: '#D73C27',
     turtle: '#6F7D1A', turtle2: '#A9B83F', coral: '#D871A1', prevented: '#2EB69C', whale: '#2EB69C',
     plasticRamp: ['#3B2A12', '#8A5A0C', '#D38E11', '#F1C76A', '#FBF0CF'],
@@ -24,6 +25,7 @@ export const THEMES = {
     land: '#17242A', coast: 'rgba(200, 216, 214, 0.40)', graticule: 'rgba(149, 171, 181, 0.10)',
     salt: '#E8EFEC', salt2: '#95ABB5', salt3: '#6B828C', rule: 'rgba(48, 66, 75, 0.95)', ruleStrong: '#40565F',
     panel: 'rgba(8, 21, 28, 0.88)',
+    paper: '#E3E5E0', paper2: '#D7DAD4', paper3: '#EEF0EC', ink: '#10202A', ink2: '#425159', ink3: '#525E63', signalInk: '#7E5410',
     current: '#8FB8C6', plastic: '#DCA451', plasticHead: '#F4D9A6', exposure: '#E26D59',
     turtle: '#2F7F76', turtle2: '#58B9AD', coral: '#C99DCF', prevented: '#B3CF6E', whale: '#B3CF6E',
     plasticRamp: ['#2B2416', '#6E5226', '#DCA451', '#EDCB8D', '#F8EEDB'],
@@ -35,20 +37,20 @@ export const THEMES = {
 
 export const TYPE = {
   atlas: {
-    label: 'Newsreader and Atkinson',
-    display: "'Newsreader', 'Iowan Old Style', Georgia, serif",
-    sans: "'Atkinson Hyperlegible Next', 'Avenir Next', system-ui, sans-serif",
-    mono: "'Atkinson Hyperlegible Next', ui-monospace, Menlo, monospace",
-    num: "'Newsreader', Georgia, serif",
-    mapLabel: "italic 400 {s}px 'Newsreader', Georgia, serif", labelCase: (s) => s, labelSpacing: '0.12em',
+    label: 'Spectral and Public Sans',
+    display: "'Spectral', 'Iowan Old Style', Georgia, serif",
+    sans: "'Public Sans', 'Helvetica Neue', system-ui, sans-serif",
+    mono: "'Public Sans', 'Helvetica Neue', system-ui, sans-serif",
+    num: "'Spectral', Georgia, serif",
+    mapLabel: "italic 400 {s}px 'Spectral', Georgia, serif", labelCase: (s) => s, labelSpacing: '0.12em',
   },
   ocean: {
-    label: 'Barlow and IBM Plex',
-    display: "'Barlow Condensed', 'Arial Narrow', 'Roboto Condensed', sans-serif",
-    sans: "'IBM Plex Sans', 'Helvetica Neue', system-ui, sans-serif",
-    mono: "'IBM Plex Mono', ui-monospace, Menlo, monospace",
-    num: "'IBM Plex Mono', ui-monospace, Menlo, monospace",
-    mapLabel: "500 {s}px 'Barlow Condensed', 'Arial Narrow', sans-serif", labelCase: (s) => s, labelSpacing: '0.16em',
+    label: 'Public Sans only',
+    display: "'Public Sans', 'Helvetica Neue', system-ui, sans-serif",
+    sans: "'Public Sans', 'Helvetica Neue', system-ui, sans-serif",
+    mono: "'Public Sans', 'Helvetica Neue', system-ui, sans-serif",
+    num: "'Public Sans', 'Helvetica Neue', system-ui, sans-serif",
+    mapLabel: "500 {s}px 'Public Sans', 'Helvetica Neue', sans-serif", labelCase: (s) => s, labelSpacing: '0.14em',
   },
 };
 
@@ -71,11 +73,13 @@ export function applyTheme(themeId, typeId) {
     '--plastic-ramp': `linear-gradient(90deg, ${C.plasticRamp.join(', ')})`,
     '--prevented-ramp': `linear-gradient(90deg, ${C.preventedRamp.join(', ')})`,
     '--speed-ramp': `linear-gradient(90deg, ${C.speedRamp.join(', ')})`,
+    '--paper': C.paper, '--paper-2': C.paper2, '--paper-3': C.paper3,
+    '--ink': C.ink, '--ink-2': C.ink2, '--ink-3': C.ink3, '--signal-ink': C.signalInk,
     '--serif': F.display, '--sans': F.sans, '--mono': F.mono, '--numfont': F.num,
   };
   for (const [k, v] of Object.entries(vars)) st.setProperty(k, v);
   root.dataset.theme = themeId; root.dataset.type = typeId;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', C.abyss);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', C.paper);
   listeners.forEach((fn) => fn());
 }
 

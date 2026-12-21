@@ -130,6 +130,9 @@ export function annualDensity(D, w) {
 let apiState = null;
 export async function apiAvailable() {
   if (apiState !== null) return apiState;
+  // The live optimiser only runs beside a local copy (serve.py). A static host has none,
+  // so skip the probe there rather than log a 404 for every visitor.
+  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) return (apiState = false);
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 1500);

@@ -118,6 +118,9 @@ export function sourcesLayer(app) {
         if (share != null) {
           r = Number.isFinite(share) && share > 0 ? (2.5 + Math.sqrt(share) * 24) * scale : 2;
           if (rv && vw.shareRank) { const k = vw.shareRank[i]; grow = k == null ? 1 : Math.max(0, Math.min(1, (now - rv - k * 140) / 380)); }
+        } else if (rv && app.revealOrder) {
+          // guided story: outlets appear one by one, largest first
+          const k = app.revealOrder[i]; grow = k == null ? 1 : Math.max(0, Math.min(1, (now - rv - k * 70) / 380));
         }
         if (grow <= 0) continue;
         r *= grow;
@@ -141,7 +144,7 @@ export function sourcesLayer(app) {
         ctx.globalAlpha = 1;
         if (v.pane === app.map.lastView?.pane || v.pane.id === 'main' || v.pane.id === 'a') app.sourceScreen[i] = [x, y, r];
       }
-      if (rv && now - rv < 3200) app.map.invalidate();
+      if (rv && now - rv < 3400) app.map.invalidate();
     },
   };
 }
@@ -167,7 +170,8 @@ export function tracksLayer(app) {
     data(ctx, v) {
       const ks = app.view.tracks; if (!ks) return;
       const op = app.store.get().opacity.tracks;
-      ctx.strokeStyle = rgba(C.plastic, (ks.length > 150 ? 0.2 : 0.34) * op); ctx.lineWidth = 0.8;
+      const one = app.store.get().source >= 0; // a single traced river gets a stronger line
+      ctx.strokeStyle = rgba(one ? C.plasticHead : C.plastic, (one ? 0.62 : ks.length > 150 ? 0.2 : 0.34) * op); ctx.lineWidth = one ? 1.2 : 0.8;
       ctx.beginPath(); for (const k of ks) line(ctx, v, k); ctx.stroke();
     },
     fx(ctx, v, now) {
