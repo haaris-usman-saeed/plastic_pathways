@@ -185,3 +185,55 @@ export async function paretoRemote(budget) {
   const j = await r.json(); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
   return j;
 }
+
+// ---------------------------------------------------------------- encounter timing (from X5)
+const MONTH_LEN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // 2012, the recurring model year
+export const MONTH_START = MONTH_LEN.reduce((a, d, i) => (a.push(i ? a[i - 1] + MONTH_LEN[i - 1] : 0), a), []);
+export const monthOfDay = (doy) => { const d = ((doy % 366) + 366) % 366; let m = 11; while (MONTH_START[m] > d) m--; return m; };
+
+/** Exposure that occurs in each calendar month at receptor r (5-day bins assigned by start day). */
+export function exposureByMonth(D, r, y = null) {
+  const s = receptorSeries(D, r, y); const out = new Float64Array(12);
+  const bd = D.model.calendar.bin_days;
+  for (let b = 0; b < s.length; b++) out[monthOfDay(b * bd)] += s[b];
+  return out;
+}
+
+/** Exposure occurring in month m at receptor r, split by the month the plastic left a river and by source. */
+export function encounterBreakdown(D, r, m) {
+  const bd = D.model.calendar.bin_days; const bins = [];
+  for (let b = 0; b < D.nb; b++) if (monthOfDay(b * bd) === m) bins.push(b);
+  const byEm = new Float64Array(12); const bySrc = new Float64Array(D.S); let tot = 0;
+  for (let q = 0; q < D.Q; q++) {
+    const base = (q * D.R + r) * D.nb; let x = 0;
+    for (const b of bins) x += D.X5[base + b];
+    x *= D.E[q]; if (!(x > 0)) continue;
+    byEm[D.monthOf[q]] += x; bySrc[D.srcOf[q]] += x; tot += x;
+  }
+  return { tot, byEm, bySrc };
+}
+
+/** Per-source median transport time (days from river to exposure) at receptor r, from lag_q. */
+export function sourceLags(D, r) {
+  const nb = D.model.files.lag_q.shape[2]; const bw = 5;
+  const h = Array.from({ length: D.S }, () => new Float64Array(nb));
+  for (let q = 0; q < D.Q; q++) {
+    const base = (q * D.R + r) * nb; const w = D.E[q] * D.L[q * D.R + r]; if (!(w > 0)) continue;
+    for (let b = 0; b < nb; b++) h[D.srcOf[q]][b] += w * D.lagQ[base + b];
+  }
+  return h.map((x) => { const s = x.reduce((a, b) => a + b, 0); if (!(s > 0)) return null; let c = 0; for (let b = 0; b < nb; b++) { c += x[b]; if (c >= s / 2) return (b + 0.5) * bw; } return null; });
+}
+
+/** Stored sample tracks that enter any of the given cells; first day of entry. */
+export function tracksReaching(D, cellSet) {
+  const out = [];
+  for (let k = 0; k < D.nTracks; k++) {
+    const base = k * D.H1 * 2;
+    for (let d = 0; d < D.H1; d++) {
+      const lon = D.tracks[base + 2 * d]; if (!Number.isFinite(lon)) continue;
+      const c = D.cellOf(lon, D.tracks[base + 2 * d + 1]);
+      if (c >= 0 && cellSet.has(c)) { out.push({ k, day: d, src: D.srcOf[D.model.transport.track_meta[k][0]] }); break; }
+    }
+  }
+  return out;
+}
