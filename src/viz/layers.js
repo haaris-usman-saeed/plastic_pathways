@@ -39,12 +39,12 @@ export function fieldsFallback(app) {
       const field = vw.compare ? (sel === 1 ? vw.compare.plan : sel === 2 ? vw.compare.avoided : vw.compare.baseline) : vw.density;
       if (field && app.paneOn(v.pane, 'density')) {
         densityRamp.domain(vw.densityDomain); const [lo, hi] = vw.densityDomain;
-        ctx.globalAlpha = 0.88; fillCells(ctx, v, D, corners, field, (x) => densityRamp(Math.min(hi, x)), lo); ctx.globalAlpha = 1;
+        ctx.globalAlpha = 0.88 * app.store.get().opacity.density; fillCells(ctx, v, D, corners, field, (x) => densityRamp(Math.min(hi, x)), lo); ctx.globalAlpha = 1;
       }
       const hb = vw.habitat;
       if (hb && app.paneOn(v.pane, 'turtles')) {
         let mx = 0; for (let c = 0; c < hb.length; c++) if (hb[c] > mx) mx = hb[c];
-        if (mx > 0) fillCells(ctx, v, D, corners, hb, (x) => rgba(C.turtle2, 0.07 + 0.45 * Math.sqrt(x / mx)), mx * 0.02);
+        if (mx > 0) fillCells(ctx, v, D, corners, hb, (x) => rgba(C.turtle2, (0.07 + 0.45 * Math.sqrt(x / mx)) * app.store.get().opacity.turtles), mx * 0.02);
       }
     },
   };
@@ -106,7 +106,7 @@ export function sourcesLayer(app) {
       app.sourceScreen ||= [];
       for (const i of order) {
         const src = S[i];
-        const p = v.project(src.release_lon, src.release_lat); if (!p) { if (v.pane === app.map.lastView?.pane) app.sourceScreen[i] = null; continue; }
+        const p = v.project(src.release_lon, src.release_lat); if (!p) { if (v.pane.id === 'main' || v.pane.id === 'a') app.sourceScreen[i] = null; continue; }
         const x = p[0], y = p[1];
         const o = v.project(src.lon, src.lat);
         if (o && Math.hypot(o[0] - x, o[1] - y) > 3) {

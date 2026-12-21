@@ -47,8 +47,20 @@ uv venv .venv && uv pip install --python .venv numpy scipy pytest
 - **Plan:** objective, budget and constraints. Compares the plan with mass-first and conventional rules, shows the plan's calendar and the turtles-versus-reefs trade-off, and re-runs the plan under other assumptions. The map has a swipe comparison between no action and the plan.
 - **Evidence:** what each input is, the checks that were run, and the checks that were not.
 
+## Explore the Earth
+
+The rotating globe is a navigation view, not a global simulation. Click inside the outlined model
+domain (or press `0`) to fly to the regional atlas. Switch between Globe, World (Equal Earth) and
+Region without leaving the current view. Map settings includes region shortcuts and search, an
+overview globe, five basemaps and independent colour and font choices. Layers can be toggled and
+faded. Plan supports swipe, linked baseline/plan and baseline/prevented comparisons.
+
+The timeline marks months overlapping critical windows. The exposure card separates dates of
+encounter from source emission months using the same model bundle; offshore drift and
+co-occurrence are outputs of the model, not observed animal impacts.
+
 ## Keyboard
 
-- When the map has focus, `+` and `-` zoom, the arrow keys pan and `0` resets the view.
+- When the map has focus, `+` and `-` zoom, the arrow keys pan and `0` enters the modelled region, and `G` returns to the globe overview.
 - The months are a radio group: use the arrow keys.
 - The comparison divider moves with the left and right arrow keys.

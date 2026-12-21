@@ -1,11 +1,13 @@
 import { loadBundle } from './data/bundle.js';
 import { createStore } from './core/store.js';
-import { RegionMap } from './viz/map.js';
-import { densityLayer, habitatLayer, reefLayer, sourcesLayer, tracksLayer, currentsLayer } from './viz/layers.js';
+import { EarthMap } from './viz/map.js';
+import { fieldsFallback, reefLayer, sourcesLayer, tracksLayer, flowLayer, staticCurrentsLayer, revealLayer, hoverLayer, paneTitleLayer, refreshRamps } from './viz/layers.js';
 import {
-  MODES, monthDensity, annualDensity, evaluatePlan, precomputedPlan, apiAvailable, solveRemote, attribution,
+  MODES, monthDensity, annualDensity, evaluatePlan, precomputedPlan, apiAvailable, solveRemote, attribution, tracksReaching,
 } from './model/plan.js';
 import { renderPanel, srcLabel } from './ui/panels.js';
+import { installAtlasTools, updateMapFields, activeWindows } from './ui/atlas.js';
+import { C, onTheme } from './viz/palette.js';
 import { timeline } from './ui/timeline.js';
 import { h, bindTips, sig, num, MONTHS } from './ui/dom.js';
 
@@ -31,15 +33,32 @@ async function boot() {
 function start(D) {
   const o = D.model.optimization;
   const store = createStore({
-    mode: 'pathways', month: 8, playing: false,
-    layers: { density: true, currents: true, tracks: true, sources: true, reefs: true, turtles: true },
+    mode: 'pathways', month: 8, playing: false, playback: 1, comparison: 'swipe',
+    opacity: Object.fromEntries(['density','currents','tracks','sources','reefs','turtles','overlap','coverage'].map(k => [k, 1])),
+    layers: { density: true, currents: true, tracks: true, sources: true, reefs: true, turtles: true, overlap: true, coverage: false },
     receptor: 'W_EREIMB_BON', pop: 'W_EREIMB_BON', source: -1,
     plan: { mode: 'balanced', budget: o.default_budget, lam: 0.5, annualCap: 0, monthlyCap: 0 },
     planRes: null, planBusy: false, planError: null, api: null, compareX: 0.62,
   });
-  const map = new RegionMap($('#stage'), { land50: D.land50, land110: D.land110, domain: D.model.domain });
-  const app = { D, store, map, reducedMotion, view: {} };
-  window.__pp = app; // inspection handle for the console
+  const map = new EarthMap($('#stage'), { land50: D.land50, land110: D.land110, domain: D.model.domain });
+  const app = { D, store, map, reducedMotion, view: {}, speed: 1 };
+  window.__pp = app;
+  app.paneOn = (pane, k) => !!store.get().layers[k] && (!pane.show || pane.show(k));
+  map.gridInfo = { lon0: D.g.lon0, lat0: D.g.lat0, lonSpan: D.g.nx * D.g.res, latSpan: D.g.ny * D.g.res };
+  map.curInfo = D.cur;
+  map.glState = pane => {
+    const s = store.get(); const alpha = k => app.paneOn(pane, k) ? s.opacity[k] : 0;
+    return { sel: pane.sel || 0, opacity: { density: alpha('density'), habitat: app.view.habitat ? alpha('turtles') : 0,
+      overlap: app.view.overlap ? alpha('overlap') : 0, coverage: alpha('coverage'), speed: 0, veil: 0.18 }};
+  };
+  if (map.gl) {
+    map.gl.setRamps(C);
+    map.gl.loadRelief(D.land50).then(() => map.invalidateAll()).catch(e => console.warn('Basemap relief unavailable', e));
+  }
+  onTheme(() => { refreshRamps(); map.gl?.setRamps(C); map.invalidateAll(); });
+  const flyRegion = (lon, lat, z) => map.flyTo({ proj: 'region', lon, lat, z });
+  const reaches = new Map();
+  let revealKey = ''; // inspection handle for the console
 
   // ------------------------------------------------------------ cached fields
   const monthCache = new Map();
@@ -85,7 +104,8 @@ function start(D) {
       v.densityDomain = app.annualDomain;
       if (s.planRes?.y) {
         const w = Array.from(D.E, (e, q) => e - s.planRes.y[q]);
-        v.compare = { baseline: app.baselineAnnual, plan: perArea(annualDensity(D, w)) };
+        const plan = perArea(annualDensity(D, w));
+        v.compare = { baseline: app.baselineAnnual, plan, avoided: app.baselineAnnual.map((x,i) => Math.max(0,x-plan[i])) };
         const frac = new Float64Array(D.S); const ann = new Float64Array(D.S);
         for (let q = 0; q < D.Q; q++) { frac[D.srcOf[q]] += s.planRes.y[q]; ann[D.srcOf[q]] += D.E[q]; }
         v.planFrac = Array.from(frac, (x, i) => (ann[i] > 0 ? x / ann[i] : 0));
@@ -101,18 +121,44 @@ function start(D) {
         if (s.source >= 0) v.tracks = app.tracksFor(-1, s.source, 200);
       }
     }
+    app.ccwNow = activeWindows(rec, s.month).length > 0;
+    if (['exposure','sources'].includes(s.mode) && v.density && rec) {
+      const weights = rec.group === 'wildlife' ? v.habitat : null;
+      if (weights || rec.cells?.length) {
+        v.overlap = new Float32Array(D.nCells);
+        if (weights) for (let c = 0; c < D.nCells; c++) v.overlap[c] = Math.max(0, v.density[c] * weights[c]);
+        else rec.cells.forEach((c,i) => { v.overlap[c] = v.density[c] * (rec.F?.[i] ?? 1); });
+      }
+    }
+    const key = s.mode === 'sources' && s.source < 0 ? s.receptor : '';
+    if (key !== revealKey) {
+      revealKey = key; app.reveal = null;
+      if (key && rec) {
+        if (!reaches.has(key)) {
+          const cells = new Set(rec.cells?.filter((c,i) => (rec.F?.[i] ?? 1) > 0) || []);
+          if (rec.group === 'wildlife') for (let m=0;m<12;m++) app.habitatFor(rec.id,m)?.forEach((w,c)=>{if(w>0) cells.add(c);});
+          reaches.set(key, tracksReaching(D, cells));
+        }
+        const rank = [...v.sourceShare.keys()].sort((a,b)=>v.sourceShare[b]-v.sourceShare[a]).slice(0,6);
+        app.reveal = {t0:performance.now(), tracks:rank.flatMap((src,i)=>reaches.get(key).filter(t=>t.src===src).slice(0,6).map(t=>({...t,rank:i,share:v.sourceShare[src]})))};
+      }
+    }
     app.view = v;
+    updateMapFields(app);
     map.invalidate();
   }
   app.computeView = computeView;
 
   // ------------------------------------------------------------ layers
-  map.addLayer(densityLayer(app));
-  map.addLayer(habitatLayer(app));
-  map.addLayer(currentsLayer(app, isNarrow() ? 800 : 1500));
+  map.addLayer(fieldsFallback(app));
+  map.addLayer(flowLayer(app, isNarrow() ? 550 : 950));
+  map.addLayer(staticCurrentsLayer(app));
   map.addLayer(reefLayer(app));
   map.addLayer(tracksLayer(app));
   map.addLayer(sourcesLayer(app));
+  map.addLayer(revealLayer(app));
+  map.addLayer(hoverLayer(app));
+  map.addLayer(paneTitleLayer(app));
 
   // ------------------------------------------------------------ plan solving
   let planSeq = 0;
@@ -150,7 +196,7 @@ function start(D) {
     const s = store.get(); if (mode === s.mode) return;
     store.set({ mode, playing: false });
     if (mode === 'plan' && !s.planRes) app.solvePlan();
-    if (mode === 'plan' || mode === 'evidence') map.reset();
+    if (mode === 'plan') { map.setProjection('region'); map.focusRegion(); }
     if (mode === 'exposure' || mode === 'sources') app.selectReceptor(s.receptor, true);
     $('#column').scrollTop = 0;
   };
@@ -162,15 +208,15 @@ function start(D) {
       const cells = rec.cells.length ? rec.cells : (D.model.receptors.find((r) => r.id === `${id}_BUF`)?.cells || []);
       if (cells.length) {
         const lon = cells.reduce((a, c) => a + D.cellLon(c), 0) / cells.length, lat = cells.reduce((a, c) => a + D.cellLat(c), 0) / cells.length;
-        map.flyTo([lon, lat], 2.0);
+        flyRegion(lon, lat, 2);
       }
-    } else map.flyTo([-68.3, 14], 1.7);
+    } else flyRegion(-68.3, 14, 1.7);
   };
   app.selectSource = (i) => {
     const next = store.get().source === i ? -1 : i;
     store.set({ source: next });
     app.restartTracks?.();
-    if (next >= 0) { const src = D.model.sources[next]; map.flyTo([src.release_lon, src.release_lat], Math.max(map.k, 1.8)); }
+    if (next >= 0) { const src = D.model.sources[next]; flyRegion(src.release_lon, src.release_lat, 1.8); }
   };
 
   // ------------------------------------------------------------ chrome
@@ -183,9 +229,9 @@ function start(D) {
   });
   $('.provenance-btn').addEventListener('click', () => app.setMode('evidence'));
   document.querySelectorAll('[data-zoom]').forEach((b) => b.addEventListener('click', () => {
-    const z = b.dataset.zoom; if (z === 'reset') map.reset(); else map.zoomAt(z === 'in' ? 1.4 : 1 / 1.4);
+    const z = b.dataset.zoom; if (z === 'reset') app.enterRegion(); else map.zoomAt(z === 'in' ? 1.4 : 1 / 1.4);
   }));
-  $('#stage').addEventListener('keydown', (e) => map.handleKey(e));
+  $('#stage').addEventListener('keydown', (e) => { if (e.target === e.currentTarget) map.handleKey(e); });
 
   const tip = $('.tooltip');
   bindTips($('#column'), tip);
@@ -193,16 +239,22 @@ function start(D) {
   const srcs = D.model.sources;
   const reefCell = new Map();
   D.model.receptors.forEach((r) => { if (r.kind === 'footprint') r.cells.forEach((c, i) => { if (r.F[i] > 0) reefCell.set(c, r); }); });
-  function hitSource(x, y) {
-    if (!store.get().layers.sources || !app.sourceScreen) return -1;
+  function hitSource(x, y, pane) {
+    if (!store.get().layers.sources || pane?.kind === 'overview') return -1;
     let best = -1, bd = 1e9;
-    app.sourceScreen.forEach((p, i) => { if (!p) return; const d = Math.hypot(p[0] - x, p[1] - y); if (d < Math.max(8, p[2] + 3) && d < bd) { bd = d; best = i; } });
+    const v = map.view(pane || map.paneAt(x,y));
+    srcs.forEach((src, i) => {
+      const point = v.project(src.release_lon,src.release_lat); if(!point)return;
+      const d = Math.hypot(point[0]-x,point[1]-y);
+      if(d < 12 && d < bd){bd=d;best=i;}
+    });
     return best;
   }
-  map.on('hover', (ll, x, y) => {
+  map.on('hover', (ll, x, y, pane) => {
+    app.hoverLL = ll; app.hoverPane = pane;
     if (!ll) { tip.hidden = true; return; }
     const rows = [];
-    const hit = hitSource(x, y);
+    const hit = hitSource(x, y, pane);
     const st = store.get(); const vw = app.view;
     if (hit >= 0) {
       const s = srcs[hit];
@@ -214,8 +266,8 @@ function start(D) {
     } else {
       const c = D.cellOf(ll[0], ll[1]);
       if (c >= 0) {
-        const left = vw.compare && x < st.compareX * map.w;
-        const field = vw.compare ? (left ? vw.compare.baseline : vw.compare.plan) : vw.density;
+        const left = (pane?.sel || 0) === 0;
+        const field = vw.compare ? ([vw.compare.baseline,vw.compare.plan,vw.compare.avoided][pane?.sel || 0]) : vw.density;
         if (field && field[c] > 0) rows.push(`<b>${sig(field[c])} t</b> per 1,000 km² afloat <span class="t-sub">(${vw.compare ? `annual mean, ${left ? 'baseline' : 'with plan'}` : `${MONTHS[st.month]} mean`})</span>`);
         if (vw.habitat && vw.habitat[c] > 0 && st.layers.turtles && st.mode !== 'plan') rows.push(`<span class="t-sub">${sig(vw.habitat[c] * 100)}% of the tracked turtles’ ${MONTHS[st.month]} time</span>`);
         const r = reefCell.get(c);
@@ -228,8 +280,9 @@ function start(D) {
     tip.style.left = `${Math.min(window.innerWidth - tip.offsetWidth - 8, sr.left + x + 14)}px`;
     tip.style.top = `${Math.max(8, sr.top + y - tip.offsetHeight - 12)}px`;
   });
-  map.on('click', (ll, x, y) => {
-    const i = hitSource(x, y);
+  map.on('click', (ll, x, y, pane) => {
+    if (map.proj !== 'region' && ll && D.cellOf(ll[0], ll[1]) >= 0) { app.enterRegion(); return; }
+    const i = hitSource(x, y, pane);
     const mode = store.get().mode;
     if (i >= 0 && (mode === 'pathways' || mode === 'sources')) app.selectSource(i);
   });
@@ -251,10 +304,12 @@ function start(D) {
   });
   map.on('resize', placeDivider);
 
+  const tools = installAtlasTools(app);
   const tl = timeline(app);
   $('#timeline').append(tl.el);
 
-  const applyInset = () => { map.setInset({ left: isNarrow() ? 0 : 384, bottom: isNarrow() ? 0 : 104 }); placeDivider(); };
+  const applyInset = () => { map.setInset({ left: isNarrow() || appEl.classList.contains('panel-closed') ? 0 : 384, bottom: isNarrow() ? 0 : 104 }); placeDivider(); };
+  app.applyInset = applyInset;
   applyInset(); window.addEventListener('resize', applyInset);
 
   // ------------------------------------------------------------ render on change
@@ -269,25 +324,28 @@ function start(D) {
   store.subscribe((s, ch) => {
     if (ch.has('mode')) {
       tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === s.mode)));
-      appEl.className = `mode-${s.mode}`;
+      for (const cls of [...appEl.classList]) if (cls.startsWith('mode-')) appEl.classList.remove(cls);
+      appEl.classList.add(`mode-${s.mode}`);
     }
     if (['mode', 'month', 'source', 'receptor', 'planRes', 'pop', 'layers'].some((k) => ch.has(k))) computeView();
     if (ch.has('mode') || ch.has('receptor') || ch.has('pop')) { panel = renderPanel(app); panelEl.replaceChildren(panel.el); } else panel.update?.(s, ch);
-    if (ch.has('mode') || ch.has('planRes') || ch.has('compareX')) {
-      const cmp = s.mode === 'plan' && !!app.view.compare;
-      div.hidden = !cmp; map.setCompare(cmp ? s.compareX : null); placeDivider();
-    }
+    if (['mode','planRes','compareX','comparison','overview'].some(k=>ch.has(k))) { tools.layout(s); placeDivider(); }
+    if (ch.has('opacity')) map.invalidateAll();
+    app.speed = s.playback;
+    tools.update(s);
     if (ch.has('mode') || ch.has('month')) legend.replaceChildren(...legendFor(s));
     tl.update(s, ch);
   });
 
   apiAvailable().then((ok) => { store.set({ api: ok }); if (store.get().mode === 'plan') app.solvePlan(); });
-  appEl.className = 'mode-pathways';
+  appEl.classList.add('mode-pathways');
   computeView();
   panel = renderPanel(app); panelEl.replaceChildren(panel.el);
   tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === 'pathways')));
   legend.replaceChildren(...legendFor(store.get()));
+  tools.layout(store.get()); tools.update(store.get());
   tl.update(store.get(), new Set(['month', 'mode', 'playing']));
+  onTheme(() => { panel = renderPanel(app); panelEl.replaceChildren(panel.el); legend.replaceChildren(...legendFor(store.get())); tl.update(store.get(), new Set(['playing'])); });
   status.classList.add('is-done');
   setTimeout(() => { status.hidden = true; }, 800);
 }

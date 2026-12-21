@@ -99,15 +99,20 @@ export class EarthMap {
       const hw = (fa.w - gap) / 2; const a = { x: fa.x, y: fa.y, w: hw, h: fa.h }, b = { x: fa.x + hw + gap, y: fa.y, w: hw, h: fa.h };
       return [{ ...S[0], rect: a, clip: { x: 0, y: 0, w: a.x + a.w, h: this.h } }, { ...S[1], rect: b, clip: { x: b.x, y: 0, w: this.w - b.x, h: this.h } }];
     }
+    if (this.layout === 'overview' && S.length > 1) {
+      const size = Math.min(148, fa.w * 0.25, fa.h * 0.3);
+      const rect = { x: fa.x + 10, y: fa.w < 600 ? fa.y + 10 : fa.y + fa.h - size - 94, w: size, h: size };
+      return [{ ...S[0], rect:fa, clip:full }, { ...S[1], rect, clip:rect }];
+    }
     return [{ ...S[0], rect: fa, clip: full }];
   }
-  paneAt(x, y) { const ps = this.panes(); return ps.find((p) => x >= p.clip.x && x < p.clip.x + p.clip.w && y >= p.clip.y && y < p.clip.y + p.clip.h) || ps[0]; }
+  paneAt(x, y) { const ps = this.panes(); return [...ps].reverse().find((p) => x >= p.clip.x && x < p.clip.x + p.clip.w && y >= p.clip.y && y < p.clip.y + p.clip.h) || ps[0]; }
 
   // ------------------------------------------------------------------ projections
   _factory(proj, lon, lat) {
     if (proj === 'globe') return d3.geoOrthographic().rotate([-lon, -lat]).clipAngle(90);
     if (proj === 'world') return d3.geoEqualEarth().rotate([-lon, 0]);
-    return d3.geoConicEqualArea().parallels([12, 38]).rotate([65, 0]);
+    return d3.geoConicEqualArea().parallels([12, 38]).center([0, 0]).rotate([65, 0]);
   }
   _s0(proj, rect) {
     const key = `${proj}|${Math.round(rect.w)}|${Math.round(rect.h)}`;
@@ -433,7 +438,7 @@ export class EarthMap {
     if (m[e.key]) { e.preventDefault(); this.stopSpin(); this.panBy(m[e.key][0], m[e.key][1]); return true; }
     if (e.key === '+' || e.key === '=') { this.stopSpin(); this.zoomAt(1.3); return true; }
     if (e.key === '-' || e.key === '_') { this.zoomAt(1 / 1.3); return true; }
-    if (e.key === '0') { this.focusRegion(); return true; }
+    if (e.key === '0') { this.setProjection('region'); this.focusRegion(); return true; }
     if (e.key === 'g' || e.key === 'G') { this.overview(); return true; }
     return false;
   }
